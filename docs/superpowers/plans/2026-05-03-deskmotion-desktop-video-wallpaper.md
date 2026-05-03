@@ -1,4 +1,4 @@
-# DeskMotion Desktop Video Wallpaper Implementation Plan
+# FluxWall Desktop Video Wallpaper Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -13,26 +13,26 @@
 ## File Structure
 
 - `Package.swift`: SwiftPM package definition for the library target, executable product, and tests.
-- `Sources/DeskMotionApp/main.swift`: App entry point and AppKit app startup.
-- `Sources/DeskMotion/AppDelegate.swift`: menu bar UI and application lifecycle.
-- `Sources/DeskMotion/WallpaperEngine.swift`: screen/window/player lifecycle.
-- `Sources/DeskMotion/WallpaperWindow.swift`: desktop-level `NSWindow` configuration.
-- `Sources/DeskMotion/VideoLoopController.swift`: AVFoundation looping playback wrapper.
-- `Sources/DeskMotion/VideoLibrary.swift`: scans Wallspace cache and custom paths for MP4 files.
-- `Tests/DeskMotionTests/VideoLibraryTests.swift`: verifies MP4 scanning and sorting.
+- `Sources/FluxWallApp/main.swift`: App entry point and AppKit app startup.
+- `Sources/FluxWall/AppDelegate.swift`: menu bar UI and application lifecycle.
+- `Sources/FluxWall/WallpaperEngine.swift`: screen/window/player lifecycle.
+- `Sources/FluxWall/WallpaperWindow.swift`: desktop-level `NSWindow` configuration.
+- `Sources/FluxWall/VideoLoopController.swift`: AVFoundation looping playback wrapper.
+- `Sources/FluxWall/VideoLibrary.swift`: scans Wallspace cache and custom paths for MP4 files.
+- `Tests/FluxWallTests/VideoLibraryTests.swift`: verifies MP4 scanning and sorting.
 
 ## Task 1: SwiftPM Package And Video Library
 
 **Files:**
 - Create: `Package.swift`
-- Create: `Sources/DeskMotion/VideoLibrary.swift`
-- Create: `Tests/DeskMotionTests/VideoLibraryTests.swift`
+- Create: `Sources/FluxWall/VideoLibrary.swift`
+- Create: `Tests/FluxWallTests/VideoLibraryTests.swift`
 
 - [ ] **Step 1: Write the failing test**
 
 ```swift
 import XCTest
-@testable import DeskMotion
+@testable import FluxWall
 
 final class VideoLibraryTests: XCTestCase {
     func testFindsMP4FilesSortedByName() throws {
@@ -60,7 +60,7 @@ Expected: FAIL because `Package.swift` and `VideoLibrary` do not exist yet.
 
 - [ ] **Step 3: Write minimal package and implementation**
 
-Create `Package.swift` with a library target named `DeskMotion`, an executable product named `DeskMotion` backed by a `DeskMotionApp` target, and a test target. Create `VideoLibrary.videoFiles(in:)` using `FileManager.enumerator`.
+Create `Package.swift` with a library target named `FluxWall`, an executable product named `FluxWall` backed by a `FluxWallApp` target, and a test target. Create `VideoLibrary.videoFiles(in:)` using `FileManager.enumerator`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -71,7 +71,7 @@ Expected: PASS.
 ## Task 2: AVFoundation Loop Controller
 
 **Files:**
-- Create: `Sources/DeskMotion/VideoLoopController.swift`
+- Create: `Sources/FluxWall/VideoLoopController.swift`
 
 - [ ] **Step 1: Implement focused playback wrapper**
 
@@ -86,8 +86,8 @@ Expected: PASS.
 ## Task 3: Desktop Window And Engine
 
 **Files:**
-- Create: `Sources/DeskMotion/WallpaperWindow.swift`
-- Create: `Sources/DeskMotion/WallpaperEngine.swift`
+- Create: `Sources/FluxWall/WallpaperWindow.swift`
+- Create: `Sources/FluxWall/WallpaperEngine.swift`
 
 - [ ] **Step 1: Implement window class**
 
@@ -106,8 +106,8 @@ Expected: PASS.
 ## Task 4: App Entry And Menu Bar Controls
 
 **Files:**
-- Create: `Sources/DeskMotionApp/main.swift`
-- Create: `Sources/DeskMotion/AppDelegate.swift`
+- Create: `Sources/FluxWallApp/main.swift`
+- Create: `Sources/FluxWall/AppDelegate.swift`
 
 - [ ] **Step 1: Implement app startup**
 
@@ -142,6 +142,6 @@ Expected: PASS.
 
 - [ ] **Step 3: Manual launch command**
 
-Run: `swift run DeskMotion`
+Run: `swift run FluxWall`
 
 Expected: The process stays running as a menu bar app. A cached MP4 appears as the desktop wallpaper if videos exist in `/Users/sh/Library/Caches/Wallspace/videos/previewhd`.

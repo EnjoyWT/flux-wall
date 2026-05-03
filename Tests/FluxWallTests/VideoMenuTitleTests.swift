@@ -1,5 +1,5 @@
 import XCTest
-@testable import DeskMotion
+@testable import FluxWallCore
 
 final class VideoMenuTitleTests: XCTestCase {
     func testUsesFileNameWithoutExtensionForMenuTitle() {

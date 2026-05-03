@@ -7,7 +7,7 @@ public enum VideoLibrary {
     public static func defaultVideoDirectory(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL {
-        guard let override = environment["DESKMOTION_VIDEO_DIR"],
+        guard let override = environment["FLUXWALL_VIDEO_DIR"],
               !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
             return defaultWallspaceCache

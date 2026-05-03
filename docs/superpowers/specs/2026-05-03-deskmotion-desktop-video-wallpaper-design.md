@@ -1,8 +1,8 @@
-# DeskMotion Desktop Video Wallpaper Design
+# FluxWall Desktop Video Wallpaper Design
 
 ## Scope
 
-DeskMotion is a learning-oriented macOS desktop video wallpaper app. The first version only targets the desktop, not the lock screen. It verifies the core Wallspace-style technique with a smaller and more stable implementation: long-lived AppKit desktop windows render local MP4 files through AVFoundation.
+FluxWall is a learning-oriented macOS desktop video wallpaper app. The first version only targets the desktop, not the lock screen. It verifies the core Wallspace-style technique with a smaller and more stable implementation: long-lived AppKit desktop windows render local MP4 files through AVFoundation.
 
 The app will use cached Wallspace videos for validation, especially files under:
 
@@ -26,11 +26,11 @@ The likely desktop technique is:
 3. Render an `AVPlayerLayer` inside each window.
 4. Reapply or rebuild on display/Space changes.
 
-DeskMotion intentionally avoids periodic desktop-image writes and periodic engine restarts because those operations are plausible causes of visible flashes.
+FluxWall intentionally avoids periodic desktop-image writes and periodic engine restarts because those operations are plausible causes of visible flashes.
 
 ## Architecture
 
-DeskMotion is a Swift Package Manager executable using AppKit and AVFoundation.
+FluxWall is a Swift Package Manager executable using AppKit and AVFoundation.
 
 The app has four main units:
 
@@ -83,7 +83,7 @@ Automated tests cover file scanning and engine configuration decisions that do n
 
 - Build succeeds with SwiftPM.
 - Unit tests pass.
-- `swift run DeskMotion` opens a menu bar app and starts a cached MP4 as desktop wallpaper.
+- `swift run FluxWall` opens a menu bar app and starts a cached MP4 as desktop wallpaper.
 - The app can pause, resume, switch videos, reload screens, and quit from the menu.
 
 ## Out Of Scope

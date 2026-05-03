@@ -1,8 +1,8 @@
 import AppKit
-import DeskMotion
+import FluxWallCore
 
 let app = NSApplication.shared
-let delegate = DeskMotionAppDelegate()
+let delegate = FluxWallAppDelegate()
 
 app.setActivationPolicy(.accessory)
 app.delegate = delegate

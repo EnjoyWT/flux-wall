@@ -1,9 +1,9 @@
-#import "DeskMotionSaverView.h"
+#import "FluxWallSaverView.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 
-@interface DeskMotionSaverView ()
+@interface FluxWallSaverView ()
 @property(nonatomic, strong) AVPlayer *player;
 @property(nonatomic, strong) AVPlayerLayer *playerLayer;
 @property(nonatomic, strong) id boundaryObserver;
@@ -12,7 +12,7 @@
 @property(nonatomic, assign) BOOL playbackRequested;
 @end
 
-@implementation DeskMotionSaverView
+@implementation FluxWallSaverView
 
 - (instancetype)initWithFrame:(NSRect)frame isPreview:(BOOL)isPreview {
     self = [super initWithFrame:frame isPreview:isPreview];
@@ -75,7 +75,7 @@
 }
 
 - (NSURL *)firstVideoURL {
-    NSString *override = NSProcessInfo.processInfo.environment[@"DESKMOTION_VIDEO_DIR"];
+    NSString *override = NSProcessInfo.processInfo.environment[@"FLUXWALL_VIDEO_DIR"];
     NSString *directory = override.length > 0
         ? override.stringByExpandingTildeInPath
         : [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/Wallspace/videos/previewhd"];

@@ -1,5 +1,5 @@
 import XCTest
-@testable import DeskMotion
+@testable import FluxWallCore
 
 final class VideoLibraryTests: XCTestCase {
     func testFindsMP4FilesSortedByName() throws {
@@ -18,10 +18,10 @@ final class VideoLibraryTests: XCTestCase {
     }
 
     func testUsesEnvironmentVideoDirectoryOverride() {
-        let path = "/tmp/deskmotion-videos"
+        let path = "/tmp/fluxwall-videos"
 
         let directory = VideoLibrary.defaultVideoDirectory(
-            environment: ["DESKMOTION_VIDEO_DIR": path]
+            environment: ["FLUXWALL_VIDEO_DIR": path]
         )
 
         XCTAssertEqual(directory.path, path)

@@ -3,12 +3,12 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 output_dir="${OUTPUT_DIR:-$repo_root/dist}"
-saver_name="DeskMotionSaver"
+saver_name="FluxWallSaver"
 saver_dir="$output_dir/$saver_name.saver"
 contents_dir="$saver_dir/Contents"
 macos_dir="$contents_dir/MacOS"
 resources_dir="$contents_dir/Resources"
-binary_path="${DESKMOTION_SAVER_BINARY:-$repo_root/.build/saver/$saver_name}"
+binary_path="${FLUXWALL_SAVER_BINARY:-$repo_root/.build/saver/$saver_name}"
 
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
     mkdir -p "$(dirname "$binary_path")"
@@ -17,7 +17,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
         -fmodules \
         -mmacosx-version-min=15.0 \
         -bundle \
-        "$repo_root/Sources/DeskMotionSaver/DeskMotionSaverView.m" \
+        "$repo_root/Sources/FluxWallSaver/FluxWallSaverView.m" \
         -o "$binary_path" \
         -framework ScreenSaver \
         -framework AVFoundation \
@@ -26,7 +26,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
 fi
 
 if [[ ! -x "$binary_path" ]]; then
-    echo "DeskMotionSaver executable not found or not executable: $binary_path" >&2
+    echo "FluxWallSaver executable not found or not executable: $binary_path" >&2
     exit 1
 fi
 
@@ -44,13 +44,13 @@ cat > "$contents_dir/Info.plist" <<'PLIST'
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>DeskMotionSaver</string>
+    <string>FluxWallSaver</string>
     <key>CFBundleIdentifier</key>
-    <string>local.deskmotion.saver</string>
+    <string>local.fluxwall.saver</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>DeskMotionSaver</string>
+    <string>FluxWallSaver</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleShortVersionString</key>
@@ -60,7 +60,7 @@ cat > "$contents_dir/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSPrincipalClass</key>
-    <string>DeskMotionSaverView</string>
+    <string>FluxWallSaverView</string>
 </dict>
 </plist>
 PLIST

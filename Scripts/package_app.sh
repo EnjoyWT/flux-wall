@@ -3,19 +3,19 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 output_dir="${OUTPUT_DIR:-$repo_root/dist}"
-app_name="DeskMotion"
+app_name="FluxWall"
 app_dir="$output_dir/$app_name.app"
 contents_dir="$app_dir/Contents"
 macos_dir="$contents_dir/MacOS"
 resources_dir="$contents_dir/Resources"
-binary_path="${DESKMOTION_BINARY:-$repo_root/.build/release/$app_name}"
+binary_path="${FLUXWALL_BINARY:-$repo_root/.build/release/$app_name}"
 
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
     swift build -c release --package-path "$repo_root"
 fi
 
 if [[ ! -x "$binary_path" ]]; then
-    echo "DeskMotion executable not found or not executable: $binary_path" >&2
+    echo "FluxWall executable not found or not executable: $binary_path" >&2
     exit 1
 fi
 
@@ -33,15 +33,15 @@ cat > "$contents_dir/Info.plist" <<'PLIST'
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>DeskMotion</string>
+    <string>FluxWall</string>
     <key>CFBundleExecutable</key>
-    <string>DeskMotion</string>
+    <string>FluxWall</string>
     <key>CFBundleIdentifier</key>
-    <string>local.deskmotion.app</string>
+    <string>local.fluxwall.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>DeskMotion</string>
+    <string>FluxWall</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

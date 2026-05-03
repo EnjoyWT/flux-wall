@@ -5,18 +5,18 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-fake_binary="$tmp_dir/DeskMotionSaver"
+fake_binary="$tmp_dir/FluxWallSaver"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$fake_binary"
 chmod +x "$fake_binary"
 
 OUTPUT_DIR="$tmp_dir/dist" \
-DESKMOTION_SAVER_BINARY="$fake_binary" \
+FLUXWALL_SAVER_BINARY="$fake_binary" \
 SKIP_BUILD=1 \
 bash "$repo_root/Scripts/package_saver.sh"
 
-saver="$tmp_dir/dist/DeskMotionSaver.saver"
+saver="$tmp_dir/dist/FluxWallSaver.saver"
 plist="$saver/Contents/Info.plist"
-executable="$saver/Contents/MacOS/DeskMotionSaver"
+executable="$saver/Contents/MacOS/FluxWallSaver"
 
 test -d "$saver"
 test -x "$executable"
@@ -26,6 +26,6 @@ principal="$(/usr/libexec/PlistBuddy -c 'Print :NSPrincipalClass' "$plist")"
 package_type="$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$plist")"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
 
-test "$principal" = "DeskMotionSaverView"
+test "$principal" = "FluxWallSaverView"
 test "$package_type" = "BNDL"
-test "$bundle_id" = "local.deskmotion.saver"
+test "$bundle_id" = "local.fluxwall.saver"

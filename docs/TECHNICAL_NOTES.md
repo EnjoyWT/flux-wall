@@ -1,4 +1,4 @@
-# DeskMotion Technical Notes
+# FluxWall Technical Notes
 
 ## Wallspace Reference Findings
 
@@ -9,7 +9,7 @@ Local inspection of `/Applications/Wallspace.app` showed these relevant signals:
 - Contains both `setDesktopImageURL:forScreen:options:error:` and AppleScript text for setting desktop pictures through System Events.
 - Keeps cached MP4 files under `~/Library/Caches/Wallspace/videos`.
 
-The likely desktop-wallpaper mechanism is a static desktop background plus desktop-level video windows. DeskMotion keeps the video-window part and avoids periodic static-wallpaper rewrites.
+The likely desktop-wallpaper mechanism is a static desktop background plus desktop-level video windows. FluxWall keeps the video-window part and avoids periodic static-wallpaper rewrites.
 
 ## Stability Choices
 
@@ -31,7 +31,7 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 ## Known Limits
 
 - The app bundle does not render on the lock screen because macOS does not show normal app windows there.
-- `DeskMotionSaver.saver` supports the screen saver / locked screen-saver path by using `ScreenSaver.framework`.
+- `FluxWallSaver.saver` supports the screen saver / locked screen-saver path by using `ScreenSaver.framework`.
 - The immediate lock-screen password prompt background is still owned by Apple's wallpaper store on macOS 15 and may remain static until the screen saver starts.
 - The app does not persist per-monitor choices yet.
 - The app does not register itself as a login item yet.

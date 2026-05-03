@@ -1,6 +1,6 @@
 import AVFoundation
 import XCTest
-@testable import DeskMotion
+@testable import FluxWallCore
 
 final class VideoLoopTimingTests: XCTestCase {
     func testBoundaryTimeSeeksBeforeEndToAvoidEndState() {

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 @MainActor
-public final class DeskMotionAppDelegate: NSObject, NSApplicationDelegate {
+public final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
     private let engine = WallpaperEngine()
     private var statusItem: NSStatusItem?
     private var videos: [URL] = []
@@ -25,11 +25,11 @@ public final class DeskMotionAppDelegate: NSObject, NSApplicationDelegate {
     private func configureStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            if let image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "DeskMotion") {
+            if let image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "FluxWall") {
                 image.isTemplate = true
                 button.image = image
             } else {
-                button.title = "DM"
+                button.title = "FW"
             }
         }
 
@@ -64,7 +64,7 @@ public final class DeskMotionAppDelegate: NSObject, NSApplicationDelegate {
     private func rebuildMenu() {
         let menu = NSMenu()
 
-        let title = NSMenuItem(title: "DeskMotion", action: nil, keyEquivalent: "")
+        let title = NSMenuItem(title: "FluxWall", action: nil, keyEquivalent: "")
         title.isEnabled = false
         menu.addItem(title)
         menu.addItem(.separator())
@@ -110,7 +110,7 @@ public final class DeskMotionAppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let quit = NSMenuItem(title: "Quit DeskMotion", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit FluxWall", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 

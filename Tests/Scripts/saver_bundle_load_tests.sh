@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 OUTPUT_DIR="$tmp_dir/dist" bash "$repo_root/Scripts/package_saver.sh" >/dev/null
 
-saver="$tmp_dir/dist/DeskMotionSaver.saver"
+saver="$tmp_dir/dist/FluxWallSaver.saver"
 loader="$tmp_dir/load_saver.swift"
 
 cat > "$loader" <<'SWIFT'
@@ -46,4 +46,4 @@ print(String(describing: type(of: view)))
 SWIFT
 
 output="$(swift "$loader" "$saver")"
-test "$output" = "DeskMotionSaverView"
+test "$output" = "FluxWallSaverView"

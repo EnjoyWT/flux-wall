@@ -1,6 +1,6 @@
-# DeskMotion
+# FluxWall
 
-DeskMotion is a small macOS desktop video wallpaper app built for learning and local experimentation. It uses AppKit desktop-level windows and AVFoundation playback, using local MP4 files from the Wallspace cache for validation.
+FluxWall is a small macOS desktop video wallpaper app built for learning and local experimentation. It uses AppKit desktop-level windows and AVFoundation playback, using local MP4 files from the Wallspace cache for validation.
 
 ## Current Scope
 
@@ -18,23 +18,23 @@ The default video folder is:
 For focused loop testing, point the app at a custom directory:
 
 ```bash
-DESKMOTION_VIDEO_DIR=/path/to/mp4-folder swift run DeskMotion
+FLUXWALL_VIDEO_DIR=/path/to/mp4-folder swift run FluxWall
 ```
 
 For the packaged app:
 
 ```bash
-DESKMOTION_VIDEO_DIR=/path/to/mp4-folder /Users/sh/Desktop/well/dist/DeskMotion.app/Contents/MacOS/DeskMotion
+FLUXWALL_VIDEO_DIR=/path/to/mp4-folder /Users/sh/Desktop/well/dist/FluxWall.app/Contents/MacOS/FluxWall
 ```
 
 ## Run From Source
 
 ```bash
 cd /Users/sh/Desktop/well
-swift run DeskMotion
+swift run FluxWall
 ```
 
-DeskMotion starts as a menu bar app. The menu lets you switch cached videos, pause/resume playback, reload screens, rescan videos, reveal the Wallspace cache, and quit.
+FluxWall starts as a menu bar app. The menu lets you switch cached videos, pause/resume playback, reload screens, rescan videos, reveal the Wallspace cache, and quit.
 
 ## Build A macOS App Bundle
 
@@ -42,20 +42,20 @@ DeskMotion starts as a menu bar app. The menu lets you switch cached videos, pau
 cd /Users/sh/Desktop/well
 Scripts/package_app.sh
 Scripts/package_saver.sh
-open dist/DeskMotion.app
+open dist/FluxWall.app
 ```
 
 The generated bundles are:
 
 ```text
-dist/DeskMotion.app
-dist/DeskMotionSaver.saver
+dist/FluxWall.app
+dist/FluxWallSaver.saver
 ```
 
 The bundle is unsigned and intended for local learning. If macOS blocks opening it from Finder, run it with:
 
 ```bash
-open /Users/sh/Desktop/well/dist/DeskMotion.app
+open /Users/sh/Desktop/well/dist/FluxWall.app
 ```
 
 ## Verification
@@ -74,8 +74,8 @@ Scripts/package_saver.sh
 For a short resource sample:
 
 ```bash
-open dist/DeskMotion.app
-pgrep -fl DeskMotion
+open dist/FluxWall.app
+pgrep -fl FluxWall
 ps -p <pid> -o pid,%cpu,rss,command
 ```
 
@@ -85,14 +85,14 @@ ps -p <pid> -o pid,%cpu,rss,command
 - `WallpaperWindow` configures the window level, cross-Space behavior, local content geometry, and mouse passthrough.
 - `VideoLoopController` uses one `AVPlayer` and an `AVPlayerLayer`.
 - Looping seeks back to the start shortly before the media reaches its end, avoiding queue item rollover and the brief black frame that can appear when `AVPlayerLayer` enters the end state.
-- `DeskMotionAppDelegate` owns the status item and menu actions.
+- `FluxWallAppDelegate` owns the status item and menu actions.
 - `VideoLibrary` scans local MP4 files.
 
 The design intentionally avoids periodic desktop-image writes, AppleScript wallpaper resets, and timer-based engine restarts. Those operations are plausible causes of visible flashes in similar apps.
 
 ## Lock Screen / Screen Saver
 
-AppKit desktop windows cannot render on the macOS lock screen. DeskMotion includes a separate ScreenSaver bundle for that path:
+AppKit desktop windows cannot render on the macOS lock screen. FluxWall includes a separate ScreenSaver bundle for that path:
 
 ```bash
 cd /Users/sh/Desktop/well
@@ -103,10 +103,10 @@ Scripts/install_saver.sh
 This installs:
 
 ```text
-~/Library/Screen Savers/DeskMotionSaver.saver
+~/Library/Screen Savers/FluxWallSaver.saver
 ```
 
-and sets the current Host's `com.apple.screensaver` module to `DeskMotionSaver`.
+and sets the current Host's `com.apple.screensaver` module to `FluxWallSaver`.
 
 On macOS 15, this covers the screen saver / locked screen-saver path. The immediate password prompt background may still be controlled by Apple's `com.apple.wallpaper` store and can remain static until the screen saver starts. A deeper lock-screen wallpaper integration would require working with Apple's private wallpaper store / extension configuration rather than AppKit windows.
 

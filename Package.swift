@@ -3,16 +3,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "DeskMotion",
+    name: "FluxWall",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "DeskMotion", targets: ["DeskMotionApp"])
+        .executable(name: "FluxWall", targets: ["FluxWallApp"])
     ],
     targets: [
         .target(
-            name: "DeskMotion",
+            name: "FluxWallCore",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("AVFoundation"),
@@ -21,15 +21,17 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "DeskMotionApp",
-            dependencies: ["DeskMotion"],
+            name: "FluxWallApp",
+            dependencies: ["FluxWallCore"],
             linkerSettings: [
-                .linkedFramework("AppKit")
+                .linkedFramework("AppKit"),
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("SwiftUI")
             ]
         ),
         .testTarget(
-            name: "DeskMotionTests",
-            dependencies: ["DeskMotion"]
+            name: "FluxWallTests",
+            dependencies: ["FluxWallCore"]
         )
     ]
 )

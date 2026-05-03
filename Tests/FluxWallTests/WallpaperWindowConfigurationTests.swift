@@ -1,7 +1,7 @@
 import AppKit
 import CoreGraphics
 import XCTest
-@testable import DeskMotion
+@testable import FluxWallCore
 
 final class WallpaperWindowConfigurationTests: XCTestCase {
     func testUsesDesktopLevelWithStableSpaceBehaviors() {

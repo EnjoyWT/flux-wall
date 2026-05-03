@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DeskMotion
+@testable import FluxWallCore
 
 final class WallpaperWindowGeometryTests: XCTestCase {
     func testContentViewFrameUsesLocalWindowCoordinates() {
