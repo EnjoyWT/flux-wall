@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import Combine
 import FluxWallCore
 
@@ -209,8 +208,7 @@ final class FluxWallControlWindowController: NSWindowController {
         main.spacing = 16
         main.alignment = .top
 
-        let preview = FluxWallPreviewView()
-        preview.configure(videoURL: runtime.selectedVideo)
+        let preview = makePreviewPanel()
         preview.translatesAutoresizingMaskIntoConstraints = false
         preview.heightAnchor.constraint(equalToConstant: 300).isActive = true
         preview.widthAnchor.constraint(greaterThanOrEqualToConstant: 460).isActive = true
@@ -338,6 +336,35 @@ final class FluxWallControlWindowController: NSWindowController {
 
         row.addArrangedSubview(image)
         row.addArrangedSubview(labels)
+        return panel
+    }
+
+    private func makePreviewPanel() -> NSView {
+        let panel = makePanel()
+        panel.layer?.backgroundColor = NSColor.black.cgColor
+
+        let stack = makeVerticalStack(spacing: 10)
+        stack.alignment = .centerX
+        panel.addSubview(stack)
+        stack.pinEdges(to: panel, inset: 28)
+
+        let image = NSImageView(image: NSImage(systemSymbolName: "film.stack", accessibilityDescription: nil) ?? NSImage())
+        image.symbolConfiguration = .init(pointSize: 44, weight: .regular)
+        image.contentTintColor = .tertiaryLabelColor
+        stack.addArrangedSubview(NSView())
+        stack.addArrangedSubview(image)
+
+        let title = makeLabel(runtime.selectedVideoTitle, size: 18, weight: .semibold)
+        title.textColor = .white
+        title.alignment = .center
+        stack.addArrangedSubview(title)
+
+        let subtitle = makeSecondaryLabel("Desktop video output")
+        subtitle.textColor = .tertiaryLabelColor
+        subtitle.alignment = .center
+        stack.addArrangedSubview(subtitle)
+        stack.addArrangedSubview(NSView())
+
         return panel
     }
 
@@ -500,68 +527,6 @@ final class FluxWallControlWindowController: NSWindowController {
 extension FluxWallControlWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         contentContainer.subviews.forEach { $0.removeFromSuperview() }
-    }
-}
-
-@MainActor
-final class FluxWallPreviewView: NSView {
-    private let player = AVPlayer()
-    private let playerLayer: AVPlayerLayer
-    private var currentVideoURL: URL?
-
-    override init(frame frameRect: NSRect) {
-        playerLayer = AVPlayerLayer(player: player)
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
-        layer?.cornerRadius = 8
-        layer?.cornerCurve = .continuous
-        player.isMuted = true
-        player.actionAtItemEnd = .none
-        playerLayer.videoGravity = .resizeAspectFill
-        layer?.addSublayer(playerLayer)
-    }
-
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(self)
-    }
-
-    override func layout() {
-        super.layout()
-        playerLayer.frame = bounds
-    }
-
-    func configure(videoURL: URL?) {
-        guard currentVideoURL != videoURL else {
-            return
-        }
-
-        currentVideoURL = videoURL
-        NotificationCenter.default.removeObserver(self)
-
-        guard let videoURL else {
-            player.replaceCurrentItem(with: nil)
-            return
-        }
-
-        let item = AVPlayerItem(url: videoURL)
-        player.replaceCurrentItem(with: item)
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(playerItemDidPlayToEnd),
-            name: .AVPlayerItemDidPlayToEndTime,
-            object: item
-        )
-        player.playImmediately(atRate: 1.0)
-    }
-
-    @objc private func playerItemDidPlayToEnd() {
-        player.seek(to: .zero)
-        player.playImmediately(atRate: 1.0)
     }
 }
 
