@@ -4,7 +4,7 @@
 
 Local inspection of `/Applications/Wallspace.app` showed these relevant signals:
 
-- Links `AppKit`, `AVFoundation`, `CoreGraphics`, `SwiftUI`, and related media frameworks.
+- Links `AppKit`, `AVFoundation`, `CoreGraphics`, SwiftUI in the reference app, and related media frameworks.
 - Contains symbols and strings for `HomeScreenWallpaperEngine`, `WallpaperManager`, `AVPlayerLayer`, `AVPlayerLooper`, `NSWorkspaceActiveSpaceDidChangeNotification`, and `NSWorkspaceScreensDidWakeNotification`.
 - Contains both `setDesktopImageURL:forScreen:options:error:` and AppleScript text for setting desktop pictures through System Events.
 - Keeps cached MP4 files under `~/Library/Caches/Wallspace/videos`.
@@ -19,7 +19,8 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 - Screen and Space notifications only reapply window frame/order.
 - Video switching replaces player items inside existing windows.
 - Looping avoids `AVQueuePlayer` item rollover. The player asynchronously loads the asset duration and installs a boundary observer shortly before the end, then seeks back to zero before `AVPlayerLayer` can briefly display its end-state black frame.
-- The app is a menu bar agent with `LSUIElement=true` in the generated bundle.
+- The app is a status-bar agent with `LSUIElement=true` in the generated bundle.
+- The control center is native AppKit; no web runtime is used.
 
 ## Resource Choices
 
@@ -31,9 +32,8 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 ## Known Limits
 
 - The app bundle does not render on the lock screen because macOS does not show normal app windows there.
-- `FluxWallSaver.saver` supports the screen saver / locked screen-saver path by using `ScreenSaver.framework`.
+- `FluxWallSaver.saver` is retained as a screen-saver research artifact, not as the immediate lock-screen solution.
 - The immediate lock-screen password prompt background is still owned by Apple's wallpaper store on macOS 15 and may remain static until the screen saver starts.
 - The app does not persist per-monitor choices yet.
-- The app does not register itself as a login item yet.
 - The app is unsigned unless you sign the generated bundle yourself.
 - The current implementation scans only the Wallspace `previewhd` cache folder.
