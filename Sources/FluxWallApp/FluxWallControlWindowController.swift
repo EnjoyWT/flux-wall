@@ -55,6 +55,7 @@ final class FluxWallControlWindowController: NSWindowController {
         window.minSize = NSSize(width: 900, height: 620)
 
         super.init(window: window)
+        window.delegate = self
         buildWindow()
         refresh()
 
@@ -67,6 +68,11 @@ final class FluxWallControlWindowController: NSWindowController {
 
     required init?(coder: NSCoder) {
         nil
+    }
+
+    override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        refresh()
     }
 
     func refresh() {
@@ -488,6 +494,12 @@ final class FluxWallControlWindowController: NSWindowController {
         }
 
         NSWorkspace.shared.open(url)
+    }
+}
+
+extension FluxWallControlWindowController: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        contentContainer.subviews.forEach { $0.removeFromSuperview() }
     }
 }
 
