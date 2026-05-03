@@ -25,7 +25,8 @@ let package = Package(
             name: "FluxWallApp",
             dependencies: ["FluxWallCore"],
             linkerSettings: [
-                .linkedFramework("AppKit")
+                .linkedFramework("AppKit"),
+                .linkedFramework("AVFoundation")
             ]
         ),
         .testTarget(

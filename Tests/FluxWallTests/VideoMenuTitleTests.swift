@@ -3,8 +3,14 @@ import XCTest
 
 final class VideoMenuTitleTests: XCTestCase {
     func testUsesFileNameWithoutExtensionForMenuTitle() {
-        let url = URL(fileURLWithPath: "/tmp/488658547965491.mp4")
+        let url = URL(fileURLWithPath: "/tmp/river-loop.mp4")
 
-        XCTAssertEqual(VideoMenuTitle.title(for: url), "488658547965491")
+        XCTAssertEqual(VideoMenuTitle.title(for: url), "river-loop")
+    }
+
+    func testFormatsNumericCacheNamesAsMotionTitles() {
+        let url = URL(fileURLWithPath: "/tmp/112059233545580.mp4")
+
+        XCTAssertEqual(VideoMenuTitle.title(for: url), "Motion 580")
     }
 }
