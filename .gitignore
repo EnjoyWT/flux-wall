@@ -1,0 +1,7 @@
+.worktrees/
+.build/
+.swiftpm/
+DerivedData/
+dist/
+*.xcuserdata
+*.xcuserstate
