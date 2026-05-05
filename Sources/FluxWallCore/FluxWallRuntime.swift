@@ -102,7 +102,7 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public func selectVideo(_ video: URL) {
-        guard videos.contains(video) else {
+        guard videos.contains(video) || isPreparedLocalVideo(video) else {
             return
         }
 
@@ -113,6 +113,12 @@ public final class FluxWallRuntime: ObservableObject {
             wallpaperController.setVideo(video)
         }
         playbackState = .playing
+    }
+
+    private func isPreparedLocalVideo(_ video: URL) -> Bool {
+        video.isFileURL &&
+            video.pathExtension.lowercased() == "mp4" &&
+            FileManager.default.fileExists(atPath: video.path)
     }
 
     public func togglePlayback() {

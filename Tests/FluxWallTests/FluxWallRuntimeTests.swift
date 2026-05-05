@@ -39,6 +39,25 @@ final class FluxWallRuntimeTests: XCTestCase {
         XCTAssertEqual(engine.resumeCount, 1)
     }
 
+    func testSelectVideoCanApplyPreparedLocalVideoOutsideScannedLibrary() throws {
+        let directory = try makeVideoDirectory(names: ["library.mp4"])
+        let preparedDirectory = try makeVideoDirectory(names: ["prepared.mp4"])
+        let preparedVideo = preparedDirectory.appendingPathComponent("prepared.mp4")
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled)
+        )
+
+        runtime.start()
+        runtime.selectVideo(preparedVideo)
+
+        XCTAssertEqual(runtime.selectedVideo, preparedVideo)
+        XCTAssertEqual(runtime.playbackState, .playing)
+        XCTAssertEqual(engine.replacedVideos, [preparedVideo])
+    }
+
     func testSetStartAtLoginUsesInjectedLoginService() throws {
         let login = FakeLoginItemService(status: .disabled)
         let runtime = FluxWallRuntime(
