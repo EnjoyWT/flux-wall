@@ -20,7 +20,8 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 - Video switching replaces player items inside existing windows.
 - Looping avoids `AVQueuePlayer` item rollover. The player asynchronously loads the asset duration and installs a boundary observer shortly before the end, then seeks back to zero before `AVPlayerLayer` can briefly display its end-state black frame.
 - The app is a status-bar agent with `LSUIElement=true` in the generated bundle.
-- The control center is native AppKit; no web runtime is used.
+- The control center is native SwiftUI hosted from an AppKit status-bar app; no web runtime is used.
+- The SwiftUI browser reads local Wallspace cache metadata and poster images before applying any wallpaper.
 
 ## Resource Choices
 
@@ -36,4 +37,5 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 - The immediate lock-screen password prompt background is still owned by Apple's wallpaper store on macOS 15 and may remain static until the screen saver starts.
 - The app does not persist per-monitor choices yet.
 - The app is unsigned unless you sign the generated bundle yourself.
-- The current implementation scans only the Wallspace `previewhd` cache folder.
+- The desktop runtime still scans the Wallspace `previewhd` cache folder by default.
+- The SwiftUI browser can preview cached Wallspace `previewhd`, `preview`, or root video files, and applies one only when the user clicks Set as Wallpaper.

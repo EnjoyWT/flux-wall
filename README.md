@@ -1,6 +1,6 @@
 # FluxWall
 
-FluxWall is a native macOS desktop video wallpaper app built for learning and local experimentation. It uses AppKit desktop-level windows, AVFoundation playback, an AppKit control center, and status-bar controls.
+FluxWall is a native macOS desktop video wallpaper app built for learning and local experimentation. It uses AppKit desktop-level windows, AVFoundation playback, a SwiftUI control center, and status-bar controls.
 
 ## Current Scope
 
@@ -34,7 +34,7 @@ cd /Users/sh/Desktop/sidework/flux-wall
 swift run FluxWall
 ```
 
-FluxWall starts as a status-bar app and opens an AppKit control center. The status-bar menu exposes playback, reload, rescan, cache reveal, Start on Login, and quit actions.
+FluxWall starts as a status-bar app and opens a SwiftUI control center. The status-bar menu exposes playback, reload, rescan, cache reveal, Start on Login, and quit actions.
 
 ## Build A macOS App Bundle
 
@@ -87,7 +87,10 @@ ps -p <pid> -o pid,%cpu,rss,command
 - Looping seeks back to the start shortly before the media reaches its end, avoiding queue item rollover and the brief black frame that can appear when `AVPlayerLayer` enters the end state.
 - `FluxWallRuntime` owns app state, video selection, playback commands, and login-item state.
 - `FluxWallAppDelegate` owns the AppKit status item, menu actions, and control-center window.
-- `FluxWallControlWindowController` provides the AppKit dashboard, library, lock-screen research, and settings modules.
+- `FluxWallControlWindowController` hosts the SwiftUI control center.
+- `FluxWallControlRootView` provides Home, Library, shared preview detail, and Settings.
+- `WallspaceCacheCatalogLoader` reads cached Wallspace metadata, posters, and preview video locations.
+- `FavoriteWallpaperStore` persists saved wallpaper ids for Library.
 - `VideoLibrary` scans local MP4 files.
 
 The design intentionally avoids periodic desktop-image writes, AppleScript wallpaper resets, and timer-based engine restarts. Those operations are plausible causes of visible flashes in similar apps.
