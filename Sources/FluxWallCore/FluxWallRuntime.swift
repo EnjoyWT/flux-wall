@@ -73,7 +73,7 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public func start() {
-        rescanVideos(startIfPossible: true)
+        rescanVideos(startIfPossible: false)
     }
 
     public func rescanVideos(startIfPossible: Bool = false) {

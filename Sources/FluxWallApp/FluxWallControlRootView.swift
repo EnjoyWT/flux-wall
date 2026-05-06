@@ -49,7 +49,7 @@ struct FluxWallControlRootView: View {
     @State private var detailItem: WallspaceWallpaperItem?
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             FluxWallBackground()
 
             if let detailItem {
@@ -57,65 +57,81 @@ struct FluxWallControlRootView: View {
                     item: detailItem,
                     runtime: runtime,
                     favoritesStore: favoritesStore,
-                    onBack: { self.detailItem = nil },
+                    onBack: { 
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                            self.detailItem = nil 
+                        }
+                    },
                     onRuntimeAction: onRuntimeAction
                 )
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                .zIndex(10)
             } else {
-                HStack(spacing: 0) {
-                    sidebar
-
-                    Divider()
-                        .overlay(Color.white.opacity(0.08))
-
-                    content
-                }
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+                topNavigationBar
+                    .zIndex(5)
             }
         }
         .foregroundStyle(.white)
         .frame(minWidth: FluxWallVisualDesign.minimumWindowSize.width, minHeight: FluxWallVisualDesign.minimumWindowSize.height)
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            sidebarBrand
-
-            ForEach(FluxWallBrowserSection.allCases) { item in
-                SidebarNavigationButton(
-                    item: item,
-                    isSelected: section == item,
-                    action: { section = item }
-                )
-            }
-
-            Spacer()
-
-            SidebarStatusCard(
-                selectedVideoTitle: runtime.selectedVideoTitle,
-                previewHDCount: catalogStore.stats.previewHD
-            )
-        }
-        .padding(22)
-        .frame(width: 244)
-    }
-
-    private var sidebarBrand: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "sparkles.rectangle.stack.fill")
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 42, height: 42)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 2) {
+    private var topNavigationBar: some View {
+        HStack(spacing: 32) {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles.rectangle.stack.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+                
                 Text("Flux Wall")
-                    .font(.system(size: 22, weight: .bold))
-                Text(runtime.playbackState.label)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.58))
+                    .font(.system(size: 16, weight: .bold))
+            }
+            .padding(.trailing, 10)
+
+            HStack(spacing: 4) {
+                ForEach(FluxWallBrowserSection.allCases) { item in
+                    TopNavigationButton(
+                        item: item,
+                        isSelected: section == item,
+                        action: { 
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                section = item 
+                            }
+                        }
+                    )
+                }
+            }
+            
+            Spacer()
+            
+            // Status Info
+            HStack(spacing: 20) {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(runtime.selectedVideoTitle)
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(runtime.playbackState.label)
+                        .font(.system(size: 8))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                
+                Image(systemName: "person.circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white.opacity(0.8))
             }
         }
-        .padding(.bottom, 12)
+        .padding(.horizontal, 20)
+        .frame(height: 20)
+        .background {
+            LinearGradient(colors: [.black.opacity(0.2), .clear], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder
@@ -155,9 +171,9 @@ private enum FluxWallBrowserSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "Home"
-        case .library: "Library"
-        case .settings: "Settings"
+        case .home: "首页"
+        case .library: "库"
+        case .settings: "设置"
         }
     }
 
@@ -175,28 +191,34 @@ private struct SidebarNavigationButton: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: action) {
             Label(item.title, systemImage: item.symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 11)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
                 .background {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(.regularMaterial)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(.white.opacity(0.12))
+                    } else if isHovered {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(.white.opacity(0.06))
                     }
                 }
                 .overlay {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(.white.opacity(0.12), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(.white.opacity(0.1), lineWidth: 0.5)
                     }
                 }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? .white : .white.opacity(0.64))
+        .foregroundStyle(isSelected ? .white : .white.opacity(0.6))
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -205,21 +227,65 @@ private struct SidebarStatusCard: View {
     let previewHDCount: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("Current Wallpaper")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.48))
-            Text(selectedVideoTitle)
-                .font(.system(size: 14, weight: .semibold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-            Text("\(previewHDCount) HD previews cached")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.52))
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CURRENT WALLPAPER")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.4))
+                .tracking(0.5)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selectedVideoTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(2)
+                
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10))
+                    Text("\(previewHDCount) HD previews cached")
+                        .font(.system(size: 11))
+                }
+                .foregroundStyle(.white.opacity(0.5))
+            }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.white.opacity(0.05))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                }
+        }
+    }
+}
+
+private struct TopNavigationButton: View {
+    let item: FluxWallBrowserSection
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(item.title)
+                .font(.system(size: 15, weight: isSelected ? .bold : .medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background {
+                    if isSelected {
+                        Capsule()
+                            .fill(.white.opacity(0.15))
+                    } else if isHovered {
+                        Capsule()
+                            .fill(.white.opacity(0.08))
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? .white : .white.opacity(0.6))
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -229,116 +295,213 @@ private struct HomeWallpaperView: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     @State private var featuredIndex = 0
-    private let carouselTimer = Timer.publish(every: 9, on: .main, in: .common).autoconnect()
+    private let carouselTimer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
+        GeometryReader { outerGeo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Apple TV Style Hero Carousel (9/10 height) with Scale Effect
+                    if let items = catalog?.heroCarousel.items, !items.isEmpty {
+                        GeometryReader { geo in
+                            let scrollOffset = geo.frame(in: .global).minY
+                            let scale = scrollOffset > 0 ? 1 + (scrollOffset / 1000) : 1.0
+                            
+                            ZStack(alignment: .bottom) {
+                                HeroCarouselView(
+                                    items: items,
+                                    currentIndex: $featuredIndex,
+                                    favoritesStore: favoritesStore,
+                                    openDetail: openDetail
+                                )
+                                .scaleEffect(scale)
+                                .offset(y: scrollOffset > 0 ? -scrollOffset : 0)
+                                
+                                // Bottom thumbnails index - positioned at the edge
+                                CarouselThumbnails(
+                                    items: items,
+                                    currentIndex: $featuredIndex
+                                )
+                                .offset(y: 40) // Move down to the edge
+                                .zIndex(2)
+                            }
+                            .frame(width: geo.size.width, height: geo.size.height)
+                        }
+                        .frame(height: outerGeo.size.height * 0.9)
+                        .zIndex(1) // 确保轮播图在底层
+                    }
 
-                if let item = featuredItem {
-                    FeaturedWallpaperPanel(
-                        item: item,
-                        isFavorite: favoritesStore.contains(item.id),
-                        toggleFavorite: { favoritesStore.toggle(item.id) },
-                        openDetail: { openDetail(item) }
-                    )
-                } else {
-                    EmptyCatalogView(title: "No wallpaper cache found", message: "Wallspace cache data will appear here after it exists locally.")
-                }
-
-                if let catalog {
-                    WallpaperSectionRow(
-                        section: catalog.trending,
-                        favoritesStore: favoritesStore,
-                        openDetail: openDetail
-                    )
-                    WallpaperSectionRow(
-                        section: catalog.editorsPick,
-                        favoritesStore: favoritesStore,
-                        openDetail: openDetail
-                    )
+                    VStack(spacing: 80) {
+                        // 增加一个大的间距，防止重叠
+                        Spacer()
+                            .frame(height: 60)
+                        
+                        if let catalog {
+                            WallpaperSectionRow(
+                                section: catalog.trending,
+                                favoritesStore: favoritesStore,
+                                openDetail: openDetail
+                            )
+                            WallpaperSectionRow(
+                                section: catalog.editorsPick,
+                                favoritesStore: favoritesStore,
+                                openDetail: openDetail
+                            )
+                        }
+                    }
+                    .padding(.bottom, 100)
                 }
             }
-            .padding(32)
+            .ignoresSafeArea()
         }
         .onReceive(carouselTimer) { _ in
             let count = catalog?.heroCarousel.items.count ?? 0
-            guard count > 1 else {
-                return
+            guard count > 1 else { return }
+            withAnimation(.spring(response: 0.8, dampingFraction: 0.8)) {
+                featuredIndex = (featuredIndex + 1) % count
             }
-            featuredIndex = (featuredIndex + 1) % count
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Explore")
-                .font(.system(size: 34, weight: .bold))
-            Text("Wallspace motion collection")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.58))
-        }
-    }
-
-    private var featuredItem: WallspaceWallpaperItem? {
-        guard let items = catalog?.heroCarousel.items, !items.isEmpty else {
-            return nil
-        }
-        return items[items.indices.contains(featuredIndex) ? featuredIndex : items.startIndex]
     }
 }
 
-private struct FeaturedWallpaperPanel: View {
-    let item: WallspaceWallpaperItem
-    let isFavorite: Bool
-    let toggleFavorite: () -> Void
-    let openDetail: () -> Void
+private struct HeroCarouselView: View {
+    let items: [WallspaceWallpaperItem]
+    @Binding var currentIndex: Int
+    @ObservedObject var favoritesStore: FavoriteWallpaperStore
+    let openDetail: (WallspaceWallpaperItem) -> Void
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            PreviewOrPosterView(item: item)
+        ZStack {
+            ForEach(items.indices, id: \.self) { index in
+                if index == currentIndex {
+                    let item = items[index]
+                    ZStack(alignment: .bottomLeading) {
+                        PreviewOrPosterView(item: item)
+                            .transition(.opacity.combined(with: .scale(scale: 1.02)))
+                        
+                        LinearGradient(
+                            colors: [.black.opacity(0.4), .clear],
+                            startPoint: .bottom,
+                            endPoint: .center
+                        )
 
-            LinearGradient(
-                colors: [.black.opacity(0.72), .black.opacity(0.05)],
-                startPoint: .bottom,
-                endPoint: .center
-            )
+                        // Float Controls on the left
+                        HStack(spacing: 16) {
+                            Button(action: { openDetail(item) }) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "play.fill")
+                                    Text("查看详情")
+                                }
+                                .font(.system(size: 15, weight: .bold))
+                                .padding(.horizontal, 24)
+                                .frame(height: 46)
+                                .background(.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(.white.opacity(0.3), lineWidth: 2)
+                                }
+                            }
+                            .buttonStyle(.plain)
 
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Featured")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.68))
-                    Text(item.title)
-                        .font(.system(size: 34, weight: .bold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.72)
-                    MetadataLine(item: item)
-                }
-
-                Spacer()
-
-                HStack(spacing: 10) {
-                    IconButton(systemName: isFavorite ? "heart.fill" : "heart", active: isFavorite, action: toggleFavorite)
-                    Button(action: openDetail) {
-                        Label("Preview", systemImage: "play.fill")
-                            .font(.system(size: 15, weight: .bold))
-                            .padding(.horizontal, 18)
-                            .frame(height: 42)
+                            let isFavorite = favoritesStore.contains(item.id)
+                            IconButton(
+                                systemName: isFavorite ? "heart.fill" : "heart",
+                                active: isFavorite,
+                                action: { favoritesStore.toggle(item.id) }
+                            )
+                        }
+                        .padding(.leading, 60)
+                        .padding(.bottom, 80)
                     }
-                    .buttonStyle(.plain)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .foregroundStyle(.black)
+                    .zIndex(1)
                 }
             }
-            .padding(24)
         }
-        .frame(height: 360)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.14), lineWidth: 1)
+    }
+}
+
+private struct CarouselThumbnails: View {
+    let items: [WallspaceWallpaperItem]
+    @Binding var currentIndex: Int
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(items.indices, id: \.self) { index in
+                    ThumbnailCard(
+                        item: items[index],
+                        isSelected: index == currentIndex,
+                        action: {
+                            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+                                currentIndex = index
+                            }
+                        }
+                    )
+                }
+            }
+            .padding(.horizontal, 60)
+            .padding(.vertical, 20)
+        }
+    }
+}
+
+private struct ThumbnailCard: View {
+    let item: WallspaceWallpaperItem
+    let isSelected: Bool
+    let action: () -> Void
+    
+    @State private var isHovered = false
+    
+    var body: some View {
+        Button(action: action) {
+            PosterImageView(url: item.posterURL)
+                .frame(width: 140, height: 79)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(.white.opacity(isSelected ? 0.6 : (isHovered ? 0.9 : 0)), lineWidth: isSelected || isHovered ? 2.5 : 0)
+                }
+                .scaleEffect(isSelected || isHovered ? 1.05 : 1.0)
+                .shadow(color: .black.opacity(isSelected || isHovered ? 0.4 : 0), radius: 10, y: 5)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isSelected)
+    }
+}
+
+private struct CategorySection: View {
+    let categories = ["Nature", "Abstract", "Urban", "Space", "Minimal", "Anime", "Scenery"]
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Categories")
+                .font(.system(size: 28, weight: .bold))
+                .padding(.horizontal, 60)
+            
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 20) {
+                    ForEach(categories, id: \.self) { category in
+                        Button(action: {}) {
+                            Text(category)
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 160, height: 90)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(.white.opacity(0.05))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .stroke(.white.opacity(0.1), lineWidth: 1)
+                                        }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 60)
+            }
         }
     }
 }
@@ -350,19 +513,21 @@ private struct WallpaperSectionRow: View {
 
     var body: some View {
         if !section.items.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(section.title)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 28, weight: .bold))
+                        .padding(.horizontal, 60)
                     if let subtitle = section.subtitle {
                         Text(subtitle)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.52))
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .padding(.horizontal, 60)
                     }
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 40) { // 增加卡片之间的横向间距
                         ForEach(section.items) { item in
                             WallpaperCard(
                                 item: item,
@@ -370,9 +535,10 @@ private struct WallpaperSectionRow: View {
                                 toggleFavorite: { favoritesStore.toggle(item.id) },
                                 openDetail: { openDetail(item) }
                             )
-                            .frame(width: 240)
+                            .frame(width: 360) // 稍微放宽卡片容器
                         }
                     }
+                    .padding(.horizontal, 60)
                 }
             }
         }
@@ -385,20 +551,20 @@ private struct LibraryWallpaperView: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     private let columns = [
-        GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 16)
+        GridItem(.adaptive(minimum: 260, maximum: 300), spacing: 20)
     ]
 
     var body: some View {
         let items = catalog.map { favoritesStore.favoriteItems(from: $0) } ?? []
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Saved Wallpapers")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.system(size: 40, weight: .bold))
                     Text("Your collection of \(items.count) saved wallpapers")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.58))
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
 
                 if items.isEmpty {
@@ -407,8 +573,9 @@ private struct LibraryWallpaperView: View {
                         message: "Saved wallpapers will appear here."
                     )
                     .frame(maxWidth: 540)
+                    .padding(.top, 20)
                 } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
                         ForEach(items) { item in
                             WallpaperCard(
                                 item: item,
@@ -420,7 +587,7 @@ private struct LibraryWallpaperView: View {
                     }
                 }
             }
-            .padding(32)
+            .padding(FluxWallVisualDesign.padding)
         }
     }
 }
@@ -433,43 +600,49 @@ private struct WallpaperDetailView: View {
     let onRuntimeAction: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                PreviewOrPosterView(item: item)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack(alignment: .topLeading) {
+            PreviewOrPosterView(item: item)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
 
-                LinearGradient(
-                    colors: [.black.opacity(0.58), .clear, .black.opacity(0.58)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+            LinearGradient(
+                colors: [.black.opacity(0.6), .clear, .black.opacity(0.6)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
+            VStack {
                 detailBar
-                    .padding(.horizontal, 40)
-                    .padding(.top, 34)
+                    .padding(FluxWallVisualDesign.padding)
+                
+                Spacer()
+                
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(item.title)
+                            .font(.system(size: 48, weight: .bold))
+                        MetadataLine(item: item)
+                    }
+                    
+                    Spacer()
+                }
+                .padding(FluxWallVisualDesign.padding )
             }
         }
-        .ignoresSafeArea()
-        .background(Color.black)
     }
 
     private var detailBar: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 24) {
             IconButton(systemName: "chevron.left", action: onBack)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.title)
-                    .font(.system(size: 25, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                MetadataLine(item: item)
-            }
+                .offset(y: -10)
 
             Spacer()
 
             IconButton(systemName: favoritesStore.contains(item.id) ? "heart.fill" : "heart", active: favoritesStore.contains(item.id)) {
                 favoritesStore.toggle(item.id)
             }
+            .offset(y: -10)
 
             Button {
                 guard let url = item.previewURL else {
@@ -478,22 +651,20 @@ private struct WallpaperDetailView: View {
                 runtime.selectVideo(url)
                 onRuntimeAction()
             } label: {
-                Label("Set as Wallpaper", systemImage: "desktopcomputer")
-                    .font(.system(size: 15, weight: .bold))
-                    .padding(.horizontal, 20)
-                    .frame(height: 44)
+                HStack(spacing: 8) {
+                    Image(systemName: "desktopcomputer")
+                    Text("Set as Wallpaper")
+                }
+                .font(.system(size: 15, weight: .bold))
+                .padding(.horizontal, 24)
+                .frame(height: 44)
             }
             .buttonStyle(.plain)
-            .background(item.previewURL == nil ? .gray.opacity(0.35) : .white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(item.previewURL == nil ? .gray.opacity(0.3) : .white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .foregroundStyle(item.previewURL == nil ? .white.opacity(0.5) : .black)
             .disabled(item.previewURL == nil)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.16), lineWidth: 1)
+            .offset(y: -10)
+            .padding(.trailing, 10)
         }
     }
 }
@@ -508,47 +679,83 @@ private struct SettingsWallpaperView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Settings")
-                        .font(.system(size: 34, weight: .bold))
-                    Text("Cache and startup")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.58))
+                        .font(.system(size: 40, weight: .bold))
+                    Text("Cache and startup configuration")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
 
-                SettingGroup(title: "Source") {
-                    SettingRow(label: "Wallspace Cache", value: catalog?.cacheRoot.path ?? WallspaceCacheCatalogLoader.defaultCacheRoot.path)
-                    SettingRow(label: "Posters", value: "\(stats.posters)")
-                    SettingRow(label: "Preview Videos", value: "\(stats.previews)")
-                    SettingRow(label: "HD Preview Videos", value: "\(stats.previewHD)")
-                    if let lastLoadError {
-                        SettingRow(label: "Last Error", value: lastLoadError)
-                    }
-                }
-
-                SettingGroup(title: "Controls") {
-                    Toggle("Start on Login", isOn: Binding(
-                        get: { runtime.isStartAtLoginEnabled },
-                        set: { enabled in
-                            runtime.setStartAtLogin(enabled)
-                            onRuntimeAction()
+                VStack(spacing: 24) {
+                    SettingGroup(title: "Source") {
+                        SettingRow(label: "Wallspace Cache Path", value: catalog?.cacheRoot.path ?? WallspaceCacheCatalogLoader.defaultCacheRoot.path)
+                        
+                        HStack(spacing: 40) {
+                            SmallStatRow(label: "Posters", value: "\(stats.posters)")
+                            SmallStatRow(label: "Previews", value: "\(stats.previews)")
+                            SmallStatRow(label: "HD Previews", value: "\(stats.previewHD)")
                         }
-                    ))
-                    .toggleStyle(.switch)
+                        .padding(.top, 4)
+                        
+                        if let lastLoadError {
+                            SettingRow(label: "Last Error", value: lastLoadError)
+                                .foregroundStyle(.red.opacity(0.8))
+                        }
+                    }
 
-                    HStack(spacing: 12) {
-                        ActionButton(title: "Reload Catalog", systemName: "arrow.clockwise", action: onReloadCatalog)
-                        ActionButton(title: "Reload Screens", systemName: "display.2", action: {
-                            runtime.reloadScreens()
-                            onRuntimeAction()
-                        })
-                        ActionButton(title: "Reveal Video Cache", systemName: "folder", action: runtime.revealVideoDirectory)
+                    SettingGroup(title: "Controls") {
+                        Toggle(isOn: Binding(
+                            get: { runtime.isStartAtLoginEnabled },
+                            set: { enabled in
+                                runtime.setStartAtLogin(enabled)
+                                onRuntimeAction()
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Start on Login")
+                                    .font(.system(size: 15, weight: .semibold))
+                                Text("Launch Flux Wall automatically when you sign in.")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.white.opacity(0.5))
+                            }
+                        }
+                        .toggleStyle(.switch)
+                        .padding(.vertical, 4)
+
+                        Divider()
+                            .opacity(0.1)
+
+                        HStack(spacing: 12) {
+                            ActionButton(title: "Reload Catalog", systemName: "arrow.clockwise", action: onReloadCatalog)
+                            ActionButton(title: "Reload Screens", systemName: "display.2", action: {
+                                runtime.reloadScreens()
+                                onRuntimeAction()
+                            })
+                            ActionButton(title: "Reveal Cache", systemName: "folder", action: runtime.revealVideoDirectory)
+                        }
+                        .padding(.top, 8)
                     }
                 }
             }
-            .padding(32)
-            .frame(maxWidth: 820, alignment: .leading)
+            .padding(FluxWallVisualDesign.padding)
+            .frame(maxWidth: 860, alignment: .leading)
+        }
+    }
+}
+
+private struct SmallStatRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white.opacity(0.4))
+            Text(value)
+                .font(.system(size: 18, weight: .semibold))
         }
     }
 }
@@ -559,35 +766,57 @@ private struct WallpaperCard: View {
     let toggleFavorite: () -> Void
     let openDetail: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: openDetail) {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack(alignment: .topTrailing) {
-                    PosterImageView(url: item.posterURL)
-                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            ZStack(alignment: .bottomLeading) {
+                // Main Thumbnail
+                PosterImageView(url: item.posterURL)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fill)
+                    .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
+                    .overlay {
+                        // Glossy border on hover
+                        RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
+                            .stroke(.white.opacity(isHovered ? 0.2 : 0), lineWidth: 1)
+                    }
+                
+                // Content Gradient for text readability - only show on hover
+                LinearGradient(
+                    colors: [.black.opacity(0.6), .clear],
+                    startPoint: .bottom,
+                    endPoint: .center
+                )
+                .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
+                .opacity(isHovered ? 1.0 : 0)
 
-                    IconButton(systemName: isFavorite ? "heart.fill" : "heart", active: isFavorite, action: toggleFavorite)
-                        .padding(8)
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
+                // Left Bottom Info - Only show title on hover
+                VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
                         .font(.system(size: 15, weight: .bold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    MetadataLine(item: item)
+                        .lineLimit(1)
+                        .opacity(isHovered ? 1.0 : 0)
                 }
-                .padding(.horizontal, 2)
+                .padding(16)
+
+                // Favorite Button (Top Right)
+                VStack {
+                    HStack {
+                        Spacer()
+                        IconButton(systemName: isFavorite ? "heart.fill" : "heart", active: isFavorite, action: toggleFavorite)
+                            .scaleEffect(0.8)
+                            .opacity(isHovered || isFavorite ? 1 : 0)
+                    }
+                    Spacer()
+                }
+                .padding(8)
             }
-            .padding(10)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(.white.opacity(0.09), lineWidth: 1)
-            }
+            .scaleEffect(isHovered ? 1.04 : 1.0)
+            .shadow(color: .black.opacity(isHovered ? 0.4 : 0.2), radius: isHovered ? 20 : 10, y: isHovered ? 10 : 5)
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: isHovered)
     }
 }
 
@@ -665,20 +894,27 @@ private struct SettingGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(title)
-                .font(.system(size: 18, weight: .bold))
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white.opacity(0.4))
+                .tracking(1.0)
+                .padding(.leading, 4)
+
+            VStack(alignment: .leading, spacing: 16) {
                 content
             }
+            .padding(20)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.white.opacity(0.04))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(.white.opacity(0.08), lineWidth: 1)
+                    }
+            }
         }
-        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.1), lineWidth: 1)
-        }
     }
 }
 
@@ -687,15 +923,14 @@ private struct SettingRow: View {
     let value: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.48))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
             Text(value)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.82))
-                .lineLimit(3)
-                .truncationMode(.middle)
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(2)
         }
     }
 }
@@ -705,19 +940,28 @@ private struct ActionButton: View {
     let systemName: String
     let action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: systemName)
-                .font(.system(size: 14, weight: .bold))
-                .padding(.horizontal, 13)
-                .frame(height: 38)
+            HStack(spacing: 8) {
+                Image(systemName: systemName)
+                Text(title)
+            }
+            .font(.system(size: 13, weight: .bold))
+            .padding(.horizontal, 16)
+            .frame(height: 38)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(.white.opacity(isHovered ? 0.12 : 0.08))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(.white.opacity(0.1), lineWidth: 1)
+            }
         }
         .buttonStyle(.plain)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.12), lineWidth: 1)
-        }
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -726,19 +970,25 @@ private struct IconButton: View {
     var active = false
     let action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 17, weight: .bold))
-                .frame(width: 38, height: 38)
+                .font(.system(size: 16, weight: .bold))
+                .frame(width: 44, height: 44)
+                .background {
+                    Circle()
+                        .fill(.white.opacity(isHovered ? 0.15 : 0.1))
+                }
+                .overlay {
+                    Circle()
+                        .stroke(.white.opacity(0.1), lineWidth: 1)
+                }
         }
         .buttonStyle(.plain)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .foregroundStyle(active ? Color(red: 1.0, green: 0.25, blue: 0.22) : .white)
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.12), lineWidth: 1)
-        }
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -747,23 +997,29 @@ private struct EmptyCatalogView: View {
     let message: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "rectangle.stack.badge.plus")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(.white.opacity(0.55))
-            Text(title)
-                .font(.system(size: 22, weight: .bold))
-            Text(message)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.58))
-                .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(.white.opacity(0.3))
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 20, weight: .bold))
+                Text(message)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(22)
+        .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(.white.opacity(0.1), lineWidth: 1)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.white.opacity(0.04))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                }
         }
     }
 }
@@ -771,17 +1027,27 @@ private struct EmptyCatalogView: View {
 private struct FluxWallBackground: View {
     var body: some View {
         ZStack {
-            Color(red: 0.055, green: 0.065, blue: 0.068)
-            Rectangle()
-                .fill(.linearGradient(
-                    colors: [
-                        Color(red: 0.10, green: 0.14, blue: 0.13).opacity(0.82),
-                        Color(red: 0.07, green: 0.07, blue: 0.09).opacity(0.96),
-                        Color(red: 0.12, green: 0.08, blue: 0.075).opacity(0.74)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
+            Color.black
+            
+            Group {
+                Circle()
+                    .fill(Color.blue.opacity(0.15))
+                    .frame(width: 600, height: 600)
+                    .blur(radius: 100)
+                    .offset(x: -200, y: -200)
+                
+                Circle()
+                    .fill(Color.purple.opacity(0.15))
+                    .frame(width: 600, height: 600)
+                    .blur(radius: 100)
+                    .offset(x: 300, y: 300)
+                
+                Circle()
+                    .fill(Color.indigo.opacity(0.1))
+                    .frame(width: 500, height: 500)
+                    .blur(radius: 80)
+                    .offset(x: 100, y: -100)
+            }
         }
         .ignoresSafeArea()
     }

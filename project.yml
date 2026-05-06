@@ -1,0 +1,77 @@
+name: FluxWall
+options:
+  bundleIdPrefix: local.fluxwall
+  deploymentTarget:
+    macOS: "15.0"
+  xcodeVersion: "16.4"
+settings:
+  base:
+    ALWAYS_SEARCH_USER_PATHS: NO
+    CLANG_ENABLE_MODULES: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    SDKROOT: macosx
+    SWIFT_VERSION: "6.0"
+targets:
+  FluxWallCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/FluxWallCore
+    info:
+      path: Xcode/FluxWallCore-Info.plist
+      properties:
+        CFBundleDevelopmentRegion: en
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: FluxWallCore
+        CFBundlePackageType: FMWK
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "15.0"
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreGraphics.framework
+      - sdk: QuartzCore.framework
+      - sdk: ServiceManagement.framework
+    settings:
+      base:
+        DEFINES_MODULE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: local.fluxwall.core
+        SKIP_INSTALL: YES
+
+  FluxWall:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/FluxWallApp
+    dependencies:
+      - target: FluxWallCore
+        embed: true
+      - sdk: AppKit.framework
+      - sdk: AVFoundation.framework
+    info:
+      path: Xcode/FluxWall-Info.plist
+      properties:
+        CFBundleDevelopmentRegion: en
+        CFBundleDisplayName: FluxWall
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: FluxWall
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "15.0"
+        LSUIElement: true
+        NSHighResolutionCapable: true
+    settings:
+      base:
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: local.fluxwall.app
