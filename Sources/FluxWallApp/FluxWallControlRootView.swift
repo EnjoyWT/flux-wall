@@ -527,15 +527,15 @@ private struct WallpaperSectionRow: View {
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 40) { // 增加卡片之间的横向间距
+                    HStack(spacing: FluxWallVisualDesign.wallpaperSectionCardSpacing) {
                         ForEach(section.items) { item in
                             WallpaperCard(
                                 item: item,
                                 isFavorite: favoritesStore.contains(item.id),
                                 toggleFavorite: { favoritesStore.toggle(item.id) },
-                                openDetail: { openDetail(item) }
+                                openDetail: { openDetail(item) },
+                                cardSize: FluxWallVisualDesign.wallpaperSectionCardSize
                             )
-                            .frame(width: 360) // 稍微放宽卡片容器
                         }
                     }
                     .padding(.horizontal, 60)
@@ -765,14 +765,16 @@ private struct WallpaperCard: View {
     let isFavorite: Bool
     let toggleFavorite: () -> Void
     let openDetail: () -> Void
+    var cardSize: CGSize?
 
     @State private var isHovered = false
 
     var body: some View {
-        Button(action: openDetail) {
+        let card = Button(action: openDetail) {
             ZStack(alignment: .bottomLeading) {
                 // Main Thumbnail
                 PosterImageView(url: item.posterURL)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .aspectRatio(16.0 / 9.0, contentMode: .fill)
                     .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
                     .overlay {
@@ -815,6 +817,18 @@ private struct WallpaperCard: View {
             .shadow(color: .black.opacity(isHovered ? 0.4 : 0.2), radius: isHovered ? 20 : 10, y: isHovered ? 10 : 5)
         }
         .buttonStyle(.plain)
+
+        Group {
+            if let cardSize {
+                card
+                    .frame(width: cardSize.width, height: cardSize.height)
+            } else {
+                card
+                    .aspectRatio(FluxWallVisualDesign.heroAspectRatio, contentMode: .fit)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: isHovered)
     }

@@ -18,4 +18,10 @@ final class FluxWallVisualDesignTests: XCTestCase {
         XCTAssertLessThanOrEqual(FluxWallVisualDesign.artworkMaximumSize.width, 1280)
         XCTAssertLessThanOrEqual(FluxWallVisualDesign.artworkMaximumSize.height, 720)
     }
+
+    func testWallpaperSectionCardsUseStableVisualBounds() {
+        XCTAssertEqual(FluxWallVisualDesign.wallpaperSectionCardSize.width, 360)
+        XCTAssertEqual(FluxWallVisualDesign.wallpaperSectionCardSize.height, 202.5, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(FluxWallVisualDesign.wallpaperSectionCardSpacing, 40)
+    }
 }
