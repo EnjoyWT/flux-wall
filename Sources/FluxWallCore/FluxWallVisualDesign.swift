@@ -4,7 +4,7 @@ public enum FluxWallVisualDesign {
     public static let windowSize = CGSize(width: 1400, height: 860)
     public static let minimumWindowSize = CGSize(width: 1000, height: 600)
     public static let heroAspectRatio: CGFloat = 16.0 / 9.0
-    public static let topNavigationHeight: CGFloat = 80
+    public static let topNavigationHeight: CGFloat = 58
     public static let sidebarWidth: CGFloat = 0
     public static let circleControlSize: CGFloat = 58
     public static let wallpaperSectionCardSize = CGSize(

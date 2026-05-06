@@ -127,9 +127,9 @@ struct FluxWallControlRootView: View {
             }
         }
         .padding(.horizontal, 20)
-        .frame(height: 20)
+        .frame(height: 50)
         .background {
-            LinearGradient(colors: [.black.opacity(0.2), .clear], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         }
     }
@@ -149,15 +149,13 @@ struct FluxWallControlRootView: View {
                 favoritesStore: favoritesStore,
                 openDetail: { detailItem = $0 }
             )
+            .padding(.top, 60)
         case .settings:
             SettingsWallpaperView(
                 runtime: runtime,
-                catalog: catalogStore.catalog,
-                stats: catalogStore.stats,
-                lastLoadError: catalogStore.lastLoadError,
-                onReloadCatalog: catalogStore.reload,
                 onRuntimeAction: onRuntimeAction
             )
+            .padding(.top, 60)
         }
     }
 }
@@ -671,92 +669,265 @@ private struct WallpaperDetailView: View {
 
 private struct SettingsWallpaperView: View {
     @ObservedObject var runtime: FluxWallRuntime
-    let catalog: WallspaceWallpaperCatalog?
-    let stats: WallpaperCatalogStore.CacheStats
-    let lastLoadError: String?
-    let onReloadCatalog: () -> Void
     let onRuntimeAction: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Settings")
-                        .font(.system(size: 40, weight: .bold))
-                    Text("Cache and startup configuration")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 22, weight: .bold))
+                    Text("Startup, playback, and power behavior for your desktop wallpaper.")
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                 }
 
-                VStack(spacing: 24) {
-                    SettingGroup(title: "Source") {
-                        SettingRow(label: "Wallspace Cache Path", value: catalog?.cacheRoot.path ?? WallspaceCacheCatalogLoader.defaultCacheRoot.path)
-                        
-                        HStack(spacing: 40) {
-                            SmallStatRow(label: "Posters", value: "\(stats.posters)")
-                            SmallStatRow(label: "Previews", value: "\(stats.previews)")
-                            SmallStatRow(label: "HD Previews", value: "\(stats.previewHD)")
-                        }
-                        .padding(.top, 4)
-                        
-                        if let lastLoadError {
-                            SettingRow(label: "Last Error", value: lastLoadError)
-                                .foregroundStyle(.red.opacity(0.8))
-                        }
-                    }
+                HStack(spacing: 6) {
+                    SettingsBadge(text: runtime.playbackSpeed.label, tone: Color(red: 0.23, green: 0.61, blue: 0.98))
+                    SettingsBadge(
+                        text: runtime.currentPowerState.isLowPowerModeEnabled ? "Low Power On" : "Low Power Off",
+                        tone: Color(red: 0.40, green: 0.83, blue: 0.52)
+                    )
+                    SettingsBadge(
+                        text: batteryBadgeText,
+                        tone: Color(red: 0.98, green: 0.73, blue: 0.24)
+                    )
+                }
 
-                    SettingGroup(title: "Controls") {
-                        Toggle(isOn: Binding(
+                VStack(spacing: 8) {
+                    SettingsFeatureCard(
+                        title: "Launch at Login",
+                        subtitle: "Open Flux Wall as soon as you sign in, so the wallpaper engine is ready without a manual launch.",
+                        symbol: "power.circle.fill",
+                        accent: Color(red: 0.99, green: 0.66, blue: 0.18)
+                    ) {
+                        Toggle("", isOn: Binding(
                             get: { runtime.isStartAtLoginEnabled },
                             set: { enabled in
                                 runtime.setStartAtLogin(enabled)
                                 onRuntimeAction()
                             }
-                        )) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Start on Login")
-                                    .font(.system(size: 15, weight: .semibold))
-                                Text("Launch Flux Wall automatically when you sign in.")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.5))
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    } footer: {
+                        Text(runtime.isStartAtLoginEnabled ? "Flux Wall will launch at the next login." : "Flux Wall stays out of startup items until you enable it.")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+
+                    SettingsFeatureCard(
+                        title: "Playback Speed",
+                        subtitle: "Choose how quickly the active wallpaper loops. Changes apply immediately to the desktop playback engine.",
+                        symbol: "gauge.with.dots.needle.50percent",
+                        accent: Color(red: 0.35, green: 0.80, blue: 0.98)
+                    ) {
+                        HStack(spacing: 6) {
+                            ForEach(FluxWallPlaybackSpeed.allCases, id: \.self) { speed in
+                                PlaybackSpeedButton(
+                                    label: speed.label,
+                                    isSelected: runtime.playbackSpeed == speed
+                                ) {
+                                    runtime.setPlaybackSpeed(speed)
+                                    onRuntimeAction()
+                                }
                             }
                         }
-                        .toggleStyle(.switch)
-                        .padding(.vertical, 4)
+                    } footer: {
+                        Text("Current speed: \(runtime.playbackSpeed.label).")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
 
-                        Divider()
-                            .opacity(0.1)
-
-                        HStack(spacing: 12) {
-                            ActionButton(title: "Reload Catalog", systemName: "arrow.clockwise", action: onReloadCatalog)
-                            ActionButton(title: "Reload Screens", systemName: "display.2", action: {
-                                runtime.reloadScreens()
+                    SettingsFeatureCard(
+                        title: "Auto-pause in Low Power Mode",
+                        subtitle: "Pause wallpaper playback whenever macOS enters Low Power Mode, then continue automatically when the system leaves it.",
+                        symbol: "bolt.slash.circle.fill",
+                        accent: Color(red: 0.38, green: 0.86, blue: 0.54)
+                    ) {
+                        Toggle("", isOn: Binding(
+                            get: { runtime.autoPauseInLowPowerMode },
+                            set: { enabled in
+                                runtime.setAutoPauseInLowPowerMode(enabled)
                                 onRuntimeAction()
-                            })
-                            ActionButton(title: "Reveal Cache", systemName: "folder", action: runtime.revealVideoDirectory)
-                        }
-                        .padding(.top, 8)
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    } footer: {
+                        Text(lowPowerFooterText)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+
+                    SettingsFeatureCard(
+                        title: "Auto-pause below 20% battery",
+                        subtitle: "Protect battery life by pausing the wallpaper when charge drops under 20%, then resume once the battery recovers.",
+                        symbol: "battery.25percent",
+                        accent: Color(red: 0.99, green: 0.81, blue: 0.19)
+                    ) {
+                        Toggle("", isOn: Binding(
+                            get: { runtime.autoPauseOnLowBattery },
+                            set: { enabled in
+                                runtime.setAutoPauseOnLowBattery(enabled)
+                                onRuntimeAction()
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    } footer: {
+                        Text(lowBatteryFooterText)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.55))
                     }
                 }
             }
-            .padding(FluxWallVisualDesign.padding)
-            .frame(maxWidth: 860, alignment: .leading)
+            .padding(20)
+            .frame(maxWidth: 780, alignment: .leading)
+        }
+    }
+
+    private var batteryBadgeText: String {
+        if let batteryLevel = runtime.currentPowerState.batteryLevel {
+            return "Battery \(batteryLevel)%"
+        }
+
+        return "No Battery Data"
+    }
+
+    private var lowPowerFooterText: String {
+        if runtime.currentPowerState.isLowPowerModeEnabled {
+            return runtime.autoPauseInLowPowerMode
+                ? "Low Power Mode is active now, so playback will stay paused until the system exits that state."
+                : "Low Power Mode is active now, but playback will continue because this guardrail is off."
+        }
+
+        return "Low Power Mode is currently off."
+    }
+
+    private var lowBatteryFooterText: String {
+        guard let batteryLevel = runtime.currentPowerState.batteryLevel else {
+            return "Battery percentage is unavailable on this Mac, so this rule only takes effect on hardware that reports battery charge."
+        }
+
+        if batteryLevel < 20 {
+            return runtime.autoPauseOnLowBattery
+                ? "Battery is currently at \(batteryLevel)%, so playback stays paused until charge rises back above the threshold."
+                : "Battery is currently at \(batteryLevel)%, but playback will continue because this rule is off."
+        }
+
+        return "Battery is currently at \(batteryLevel)%."
+    }
+}
+
+private struct SettingsFeatureCard<Control: View, Footer: View>: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let accent: Color
+    @ViewBuilder let control: Control
+    @ViewBuilder let footer: Footer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(accent.opacity(0.22))
+                        .frame(width: 30, height: 30)
+                    Image(systemName: symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                    Text(subtitle)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 12)
+
+                control
+            }
+
+            footer
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            accent.opacity(0.18),
+                            .white.opacity(0.05),
+                            .black.opacity(0.22)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(.white.opacity(0.10), lineWidth: 1)
+                }
         }
     }
 }
 
-private struct SmallStatRow: View {
+private struct PlaybackSpeedButton: View {
     let label: String
-    let value: String
-    
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        Button(action: action) {
             Text(label)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white.opacity(0.4))
-            Text(value)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 10, weight: .bold))
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background {
+                    Capsule()
+                        .fill(isSelected ? .white : .white.opacity(isHovered ? 0.12 : 0.07))
+                }
+                .overlay {
+                    Capsule()
+                        .stroke(.white.opacity(isSelected ? 0 : 0.12), lineWidth: 1)
+                }
+                .foregroundStyle(isSelected ? .black : .white)
         }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+}
+
+private struct SettingsBadge: View {
+    let text: String
+    let tone: Color
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9, weight: .bold))
+            .padding(.horizontal, 6)
+            .frame(height: 18)
+            .background {
+                Capsule()
+                    .fill(tone.opacity(0.18))
+                    .overlay {
+                        Capsule()
+                            .stroke(tone.opacity(0.32), lineWidth: 1)
+                    }
+            }
+            .foregroundStyle(.white.opacity(0.9))
     }
 }
 

@@ -11,6 +11,7 @@ public final class WallpaperEngine: NSObject {
     private var entries: [String: ScreenEntry] = [:]
     private var currentVideoURL: URL?
     private var isPaused = false
+    private var playbackRate: Float = 1.0
 
     public override init() {
         super.init()
@@ -38,9 +39,17 @@ public final class WallpaperEngine: NSObject {
         currentVideoURL = videoURL
         for entry in entries.values {
             entry.controller.replaceVideo(with: videoURL)
+            entry.controller.setPlaybackRate(playbackRate)
             if !isPaused {
                 entry.controller.play()
             }
+        }
+    }
+
+    public func setPlaybackRate(_ rate: Float) {
+        playbackRate = rate
+        for entry in entries.values {
+            entry.controller.setPlaybackRate(rate)
         }
     }
 
@@ -108,6 +117,7 @@ public final class WallpaperEngine: NSObject {
             }
 
             let controller = VideoLoopController(videoURL: currentVideoURL)
+            controller.setPlaybackRate(playbackRate)
             let window = WallpaperWindow(screen: screen, playerLayer: controller.layer)
             entries[key] = ScreenEntry(window: window, controller: controller)
             window.orderFrontRegardless()

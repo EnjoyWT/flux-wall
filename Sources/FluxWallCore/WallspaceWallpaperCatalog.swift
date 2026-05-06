@@ -248,42 +248,13 @@ public final class WallspaceCacheCatalogLoader {
             }
         }
 
-        let pool = posterPool()
-        guard !pool.isEmpty else {
-            return nil
-        }
-
-        return pool[stableIndex(for: id, count: pool.count)]
-    }
-
-    private func posterPool() -> [URL] {
-        let directories = [
-            cacheRoot.appendingPathComponent("images/posters", isDirectory: true),
-            cacheRoot.appendingPathComponent("images/thumbnails", isDirectory: true)
-        ]
-        return directories.flatMap { directory in
-            ((try? fileManager.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: nil
-            )) ?? [])
-                .filter { imageExtensions.contains($0.pathExtension.lowercased()) }
-        }
-        .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        return nil
     }
 
     private func countFiles(in directory: URL, extensions: Set<String>) -> Int {
         (((try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
             .filter { extensions.contains($0.pathExtension.lowercased()) })
             .count
-    }
-
-    private func stableIndex(for id: String, count: Int) -> Int {
-        var value: UInt64 = 1_469_598_103_934_665_603
-        for byte in id.utf8 {
-            value ^= UInt64(byte)
-            value &*= 1_099_511_628_211
-        }
-        return Int(value % UInt64(count))
     }
 
     private var imageExtensions: Set<String> {

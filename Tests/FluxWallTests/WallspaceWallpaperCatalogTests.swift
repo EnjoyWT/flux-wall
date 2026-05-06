@@ -34,14 +34,14 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.heroCarousel.items.first?.title, "Hero Motion")
         XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.lastPathComponent, "111.mp4")
         XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.deletingLastPathComponent().lastPathComponent, "previewhd")
-        XCTAssertEqual(catalog.heroCarousel.items.first?.posterURL?.lastPathComponent, "900.webp")
+        XCTAssertNil(catalog.heroCarousel.items.first?.posterURL)
         XCTAssertEqual(catalog.trending.title, "Latest Collection")
         XCTAssertEqual(catalog.trending.items.first?.previewURL?.deletingLastPathComponent().lastPathComponent, "preview")
         XCTAssertEqual(catalog.editorsPick.items.first?.previewURL, nil)
         XCTAssertEqual(catalog.allItems.map(\.id), ["111", "222", "333"])
     }
 
-    func testUsesKeyedPosterBeforeFallbackPosterPool() throws {
+    func testUsesKeyedPosterWhenAvailable() throws {
         let cacheRoot = try makeCacheRoot()
         try makeDirectory(cacheRoot.appendingPathComponent("images/posters", isDirectory: true))
         try Data("keyed".utf8).write(to: cacheRoot.appendingPathComponent("images/posters/444.webp"))
@@ -56,6 +56,22 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load().heroCarousel.items.first)
 
         XCTAssertEqual(item.posterURL?.lastPathComponent, "444.webp")
+    }
+
+    func testDoesNotAssignUnrelatedPosterPoolImageToAPIWallpaper() throws {
+        let cacheRoot = try makeCacheRoot()
+        try makeDirectory(cacheRoot.appendingPathComponent("images/posters", isDirectory: true))
+        try Data("unrelated".utf8).write(to: cacheRoot.appendingPathComponent("images/posters/900.webp"))
+        try writeAPICache(
+            at: cacheRoot,
+            home: [
+                "hero_carousel": ["data": [wallpaper(key: 444, title: "API Wallpaper", duration: 10)]]
+            ]
+        )
+
+        let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load().heroCarousel.items.first)
+
+        XCTAssertNil(item.posterURL)
     }
 
     func testMalformedCacheFallsBackToLocalPreviewVideos() throws {

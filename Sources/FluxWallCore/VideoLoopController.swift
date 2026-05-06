@@ -24,6 +24,7 @@ public final class VideoLoopController {
     private var endObserver: NSObjectProtocol?
     private var durationLoadTask: Task<Void, Never>?
     private(set) var isPlaybackRequested = false
+    private var playbackRate: Float = 1.0
 
     var hasPreEndBoundaryObserver: Bool {
         boundaryObserver != nil
@@ -41,7 +42,7 @@ public final class VideoLoopController {
 
     public func play() {
         isPlaybackRequested = true
-        player.playImmediately(atRate: 1.0)
+        player.playImmediately(atRate: playbackRate)
     }
 
     public func pause() {
@@ -67,6 +68,15 @@ public final class VideoLoopController {
         player.isMuted = true
         installEndObserver(for: item)
         installBoundaryObserverWhenDurationLoads(for: asset, item: item, videoURL: videoURL)
+    }
+
+    public func setPlaybackRate(_ rate: Float) {
+        playbackRate = rate
+        guard isPlaybackRequested else {
+            return
+        }
+
+        player.playImmediately(atRate: rate)
     }
 
     private func installBoundaryObserverWhenDurationLoads(
@@ -127,7 +137,7 @@ public final class VideoLoopController {
             }
 
             Task { @MainActor in
-                self?.player.playImmediately(atRate: 1.0)
+                self?.player.playImmediately(atRate: self?.playbackRate ?? 1.0)
             }
         }
     }

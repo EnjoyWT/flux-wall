@@ -17,6 +17,7 @@
 		596AB159155F808036295CAB /* FluxWallControlWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2608F1D03386F668B2A683FD /* FluxWallControlWindowController.swift */; };
 		5CB53D7544536D7AD7FFE645 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 23DACBB723CC3877CAEFEEE2 /* QuartzCore.framework */; };
 		5ED19080DD66A8D0D554A7E7 /* WallpaperWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1073FB8D317F7F27B7B68E03 /* WallpaperWindow.swift */; };
+		69B0F71A67D77B607A18DAB7 /* FluxWallSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */; };
 		768DE2A6A3FB1F01612D8803 /* WallpaperEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6A01DAEA9DF36954771C8D0 /* WallpaperEngine.swift */; };
 		7935ADF62064BB2C752BF63A /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2994A5FBD54F1AC538D5FA79 /* ServiceManagement.framework */; };
 		8A95698C1CC44B869F3ED0F1 /* FluxWallAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2492323430C62642804BBB /* FluxWallAppDelegate.swift */; };
@@ -32,6 +33,8 @@
 		C0ABAA565D9DCBB5CEEC52A7 /* FluxWallVisualDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DDC31444C52F9F956284325 /* FluxWallVisualDesign.swift */; };
 		C2A8902951608EBCCA239618 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1789DF52F96549ED6AB0C7A5 /* AVFoundation.framework */; };
 		CA0483742F67A5203B95DBE6 /* WallspaceWallpaperCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3B5C064FBF2745C056D0BEF /* WallspaceWallpaperCatalog.swift */; };
+		D5FEB1FE6139038B8E0AC713 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B7E67EE958AF09D63EB7A96A /* IOKit.framework */; };
+		EA2E63D750FCDCDAA84FB9F7 /* PowerStateMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5052F0F26D919E67FB2D9A71 /* PowerStateMonitor.swift */; };
 		FDBE89A78814C8D330BEFE86 /* WallpaperControlling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9165A041A9E18A31D0AB180 /* WallpaperControlling.swift */; };
 /* End PBXBuildFile section */
 
@@ -71,14 +74,17 @@
 		350D1F67D1F6F7883FB6BF07 /* VideoMenuTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoMenuTitle.swift; sourceTree = "<group>"; };
 		46EA1220B1CE688F89C8A982 /* FluxWallCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = FluxWallCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		49D9D17BB01BDD7B545B5C45 /* VideoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoLibrary.swift; sourceTree = "<group>"; };
+		5052F0F26D919E67FB2D9A71 /* PowerStateMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerStateMonitor.swift; sourceTree = "<group>"; };
 		5489824EAF163A98DA201C2A /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		6DDC31444C52F9F956284325 /* FluxWallVisualDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallVisualDesign.swift; sourceTree = "<group>"; };
+		737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallSettingsStore.swift; sourceTree = "<group>"; };
 		7447C12A1EC69C2B4EB5770E /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
 		92D573EACC526384D9EE8E29 /* VideoLoopController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoLoopController.swift; sourceTree = "<group>"; };
 		A3E4AB49714FEEF5B1459C53 /* FluxWallControlRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallControlRootView.swift; sourceTree = "<group>"; };
 		A9165A041A9E18A31D0AB180 /* WallpaperControlling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperControlling.swift; sourceTree = "<group>"; };
 		AAF0AC88FFC1A2EE26FDC2CD /* VideoSelectionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSelectionPolicy.swift; sourceTree = "<group>"; };
 		B3B5C064FBF2745C056D0BEF /* WallspaceWallpaperCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallspaceWallpaperCatalog.swift; sourceTree = "<group>"; };
+		B7E67EE958AF09D63EB7A96A /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		C698B4EE7027EC5F4A767429 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 		E183C3AD56D0D28C3A22A3CB /* FluxWallPreviewPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallPreviewPlayerView.swift; sourceTree = "<group>"; };
 		E8563B2C63A302DDF9762F88 /* FluxWall.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FluxWall.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -94,6 +100,7 @@
 				43502C192D08BA52C6534C68 /* AppKit.framework in Frameworks */,
 				C2A8902951608EBCCA239618 /* AVFoundation.framework in Frameworks */,
 				A367686A7D58B2762A90172C /* CoreGraphics.framework in Frameworks */,
+				D5FEB1FE6139038B8E0AC713 /* IOKit.framework in Frameworks */,
 				5CB53D7544536D7AD7FFE645 /* QuartzCore.framework in Frameworks */,
 				7935ADF62064BB2C752BF63A /* ServiceManagement.framework in Frameworks */,
 			);
@@ -149,8 +156,10 @@
 			children = (
 				121B53D6D28A16DF1B53ECD7 /* FavoriteWallpaperStore.swift */,
 				16359FCE0363D532CFA5EDEE /* FluxWallRuntime.swift */,
+				737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */,
 				6DDC31444C52F9F956284325 /* FluxWallVisualDesign.swift */,
 				7447C12A1EC69C2B4EB5770E /* LoginItemService.swift */,
+				5052F0F26D919E67FB2D9A71 /* PowerStateMonitor.swift */,
 				49D9D17BB01BDD7B545B5C45 /* VideoLibrary.swift */,
 				92D573EACC526384D9EE8E29 /* VideoLoopController.swift */,
 				350D1F67D1F6F7883FB6BF07 /* VideoMenuTitle.swift */,
@@ -170,6 +179,7 @@
 				C698B4EE7027EC5F4A767429 /* AppKit.framework */,
 				1789DF52F96549ED6AB0C7A5 /* AVFoundation.framework */,
 				5489824EAF163A98DA201C2A /* CoreGraphics.framework */,
+				B7E67EE958AF09D63EB7A96A /* IOKit.framework */,
 				23DACBB723CC3877CAEFEEE2 /* QuartzCore.framework */,
 				2994A5FBD54F1AC538D5FA79 /* ServiceManagement.framework */,
 			);
@@ -275,8 +285,10 @@
 			files = (
 				4C0F057157704E39AF403C8C /* FavoriteWallpaperStore.swift in Sources */,
 				8C85F4EB5BC0C36950693F98 /* FluxWallRuntime.swift in Sources */,
+				69B0F71A67D77B607A18DAB7 /* FluxWallSettingsStore.swift in Sources */,
 				C0ABAA565D9DCBB5CEEC52A7 /* FluxWallVisualDesign.swift in Sources */,
 				4A00F70B9B441F36799CECE5 /* LoginItemService.swift in Sources */,
+				EA2E63D750FCDCDAA84FB9F7 /* PowerStateMonitor.swift in Sources */,
 				A21BA4F3A867378EDE94AE8B /* VideoLibrary.swift in Sources */,
 				2446C4240C73CF73B526E013 /* VideoLoopController.swift in Sources */,
 				9CCB0938FAD854AC21240D95 /* VideoMenuTitle.swift in Sources */,

@@ -24,6 +24,8 @@ public enum WallpaperPlaybackState: Equatable {
 
 @MainActor
 public final class FluxWallRuntime: ObservableObject {
+    private static let lowBatteryThreshold = 20
+
     public static let shared = FluxWallRuntime()
 
     @Published public private(set) var videos: [URL] = []
@@ -31,21 +33,46 @@ public final class FluxWallRuntime: ObservableObject {
     @Published public private(set) var playbackState: WallpaperPlaybackState = .idle
     @Published public private(set) var loginItemStatus: LoginItemStatus
     @Published public private(set) var lastErrorMessage: String?
+    @Published public private(set) var playbackSpeed: FluxWallPlaybackSpeed
+    @Published public private(set) var autoPauseInLowPowerMode: Bool
+    @Published public private(set) var autoPauseOnLowBattery: Bool
+    @Published public private(set) var currentPowerState: PowerState
 
     public let videoDirectory: URL
 
     private let wallpaperController: WallpaperControlling
     private let loginItemService: LoginItemServicing
+    private let settingsStore: FluxWallSettingsStore
+    private let powerMonitor: PowerStateMonitoring
+
+    private var powerState: PowerState
+    private var wantsPlayback = false
+    private var hasPlaybackSession = false
+    private var appliedVideo: URL?
+    private var appliedPlaybackSpeed: FluxWallPlaybackSpeed?
 
     public init(
         videoDirectory: URL? = nil,
         wallpaperController: WallpaperControlling = WallpaperEngine(),
-        loginItemService: LoginItemServicing = SMAppLoginItemService()
+        loginItemService: LoginItemServicing = SMAppLoginItemService(),
+        settingsStore: FluxWallSettingsStore = FluxWallSettingsStore(),
+        powerMonitor: PowerStateMonitoring = SystemPowerStateMonitor()
     ) {
+        let settings = settingsStore.load()
         self.videoDirectory = videoDirectory ?? VideoLibrary.defaultVideoDirectory()
         self.wallpaperController = wallpaperController
         self.loginItemService = loginItemService
+        self.settingsStore = settingsStore
+        self.powerMonitor = powerMonitor
         self.loginItemStatus = loginItemService.status
+        self.playbackSpeed = settings.playbackSpeed
+        self.autoPauseInLowPowerMode = settings.autoPauseInLowPowerMode
+        self.autoPauseOnLowBattery = settings.autoPauseOnLowBattery
+        self.powerState = powerMonitor.currentState
+        self.currentPowerState = powerMonitor.currentState
+        self.powerMonitor.onChange = { [weak self] state in
+            self?.handlePowerStateChange(state)
+        }
     }
 
     public var selectedVideoTitle: String {
@@ -82,6 +109,10 @@ public final class FluxWallRuntime: ObservableObject {
         guard !videos.isEmpty else {
             selectedVideo = nil
             playbackState = .unavailable
+            wantsPlayback = false
+            hasPlaybackSession = false
+            appliedVideo = nil
+            appliedPlaybackSpeed = nil
             wallpaperController.stop()
             return
         }
@@ -93,12 +124,15 @@ public final class FluxWallRuntime: ObservableObject {
         )
         selectedVideo = result.selection
 
-        if result.shouldStart, let selectedVideo {
-            wallpaperController.start(videoURL: selectedVideo)
-            playbackState = .playing
-        } else if playbackState == .unavailable {
+        if result.shouldStart {
+            wantsPlayback = true
+        }
+
+        if playbackState == .unavailable {
             playbackState = .idle
         }
+
+        applyPlaybackPreferences()
     }
 
     public func selectVideo(_ video: URL) {
@@ -107,12 +141,8 @@ public final class FluxWallRuntime: ObservableObject {
         }
 
         selectedVideo = video
-        if playbackState == .idle || playbackState == .unavailable {
-            wallpaperController.start(videoURL: video)
-        } else {
-            wallpaperController.setVideo(video)
-        }
-        playbackState = .playing
+        wantsPlayback = true
+        applyPlaybackPreferences()
     }
 
     private func isPreparedLocalVideo(_ video: URL) -> Bool {
@@ -124,17 +154,18 @@ public final class FluxWallRuntime: ObservableObject {
     public func togglePlayback() {
         switch playbackState {
         case .playing:
-            wallpaperController.pause()
-            playbackState = .paused
+            wantsPlayback = false
+            applyPlaybackPreferences()
         case .paused:
-            wallpaperController.resume()
-            playbackState = .playing
+            wantsPlayback.toggle()
+            applyPlaybackPreferences()
         case .idle, .unavailable:
             guard let selectedVideo else {
                 return
             }
-            wallpaperController.start(videoURL: selectedVideo)
-            playbackState = .playing
+            self.selectedVideo = selectedVideo
+            wantsPlayback = true
+            applyPlaybackPreferences()
         }
     }
 
@@ -161,8 +192,99 @@ public final class FluxWallRuntime: ObservableObject {
         }
     }
 
+    public func setPlaybackSpeed(_ speed: FluxWallPlaybackSpeed) {
+        playbackSpeed = speed
+        settingsStore.setPlaybackSpeed(speed)
+        if hasPlaybackSession || speed != .x1 {
+            wallpaperController.setPlaybackRate(Float(speed.rawValue))
+        }
+        appliedPlaybackSpeed = speed
+    }
+
+    public func setAutoPauseInLowPowerMode(_ enabled: Bool) {
+        autoPauseInLowPowerMode = enabled
+        settingsStore.setAutoPauseInLowPowerMode(enabled)
+        applyPlaybackPreferences()
+    }
+
+    public func setAutoPauseOnLowBattery(_ enabled: Bool) {
+        autoPauseOnLowBattery = enabled
+        settingsStore.setAutoPauseOnLowBattery(enabled)
+        applyPlaybackPreferences()
+    }
+
     public func stop() {
         wallpaperController.stop()
+        wantsPlayback = false
+        hasPlaybackSession = false
+        appliedVideo = nil
+        appliedPlaybackSpeed = nil
         playbackState = videos.isEmpty ? .unavailable : .idle
+    }
+
+    private func handlePowerStateChange(_ state: PowerState) {
+        powerState = state
+        currentPowerState = state
+        applyPlaybackPreferences()
+    }
+
+    private func applyPlaybackPreferences() {
+        guard let selectedVideo else {
+            return
+        }
+
+        applyPlaybackRateIfNeeded()
+
+        let shouldPausePlayback = shouldAutoPause(for: powerState) || !wantsPlayback
+        var startedSession = false
+
+        if !hasPlaybackSession {
+            wallpaperController.start(videoURL: selectedVideo)
+            hasPlaybackSession = true
+            appliedVideo = selectedVideo
+            startedSession = true
+        } else if appliedVideo != selectedVideo {
+            wallpaperController.setVideo(selectedVideo)
+            appliedVideo = selectedVideo
+        }
+
+        if shouldPausePlayback {
+            if playbackState != .paused || startedSession {
+                wallpaperController.pause()
+            }
+            playbackState = .paused
+            return
+        }
+
+        if playbackState != .playing && !startedSession {
+            wallpaperController.resume()
+        }
+        playbackState = .playing
+    }
+
+    private func shouldAutoPause(for state: PowerState) -> Bool {
+        if autoPauseInLowPowerMode && state.isLowPowerModeEnabled {
+            return true
+        }
+
+        if autoPauseOnLowBattery, let batteryLevel = state.batteryLevel, batteryLevel < Self.lowBatteryThreshold {
+            return true
+        }
+
+        return false
+    }
+
+    private func applyPlaybackRateIfNeeded() {
+        if playbackSpeed == .x1, !hasPlaybackSession, appliedPlaybackSpeed == nil {
+            appliedPlaybackSpeed = playbackSpeed
+            return
+        }
+
+        guard appliedPlaybackSpeed != playbackSpeed else {
+            return
+        }
+
+        wallpaperController.setPlaybackRate(Float(playbackSpeed.rawValue))
+        appliedPlaybackSpeed = playbackSpeed
     }
 }

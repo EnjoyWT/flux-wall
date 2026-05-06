@@ -3,6 +3,26 @@ import XCTest
 
 @MainActor
 final class FluxWallRuntimeTests: XCTestCase {
+    func testInitializesPlaybackPreferencesFromDefaults() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        defaults.set(1.5, forKey: FluxWallSettingsStore.playbackSpeedKey)
+        defaults.set(true, forKey: FluxWallSettingsStore.autoPauseInLowPowerModeKey)
+        defaults.set(true, forKey: FluxWallSettingsStore.autoPauseOnLowBatteryKey)
+
+        let runtime = FluxWallRuntime(
+            videoDirectory: FileManager.default.temporaryDirectory,
+            wallpaperController: FakeWallpaperController(),
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        XCTAssertEqual(runtime.playbackSpeed, .x1_5)
+        XCTAssertTrue(runtime.autoPauseInLowPowerMode)
+        XCTAssertTrue(runtime.autoPauseOnLowBattery)
+    }
+
     func testStartSelectsFirstVideoAndStartsWallpaperEngine() throws {
         let directory = try makeVideoDirectory(names: ["b.mp4", "a.mp4"])
         let engine = FakeWallpaperController()
@@ -10,7 +30,9 @@ final class FluxWallRuntimeTests: XCTestCase {
         let runtime = FluxWallRuntime(
             videoDirectory: directory,
             wallpaperController: engine,
-            loginItemService: login
+            loginItemService: login,
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
         )
 
         runtime.start()
@@ -27,7 +49,9 @@ final class FluxWallRuntimeTests: XCTestCase {
         let runtime = FluxWallRuntime(
             videoDirectory: directory,
             wallpaperController: engine,
-            loginItemService: FakeLoginItemService(status: .disabled)
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
         )
 
         runtime.start()
@@ -47,7 +71,9 @@ final class FluxWallRuntimeTests: XCTestCase {
         let runtime = FluxWallRuntime(
             videoDirectory: directory,
             wallpaperController: engine,
-            loginItemService: FakeLoginItemService(status: .disabled)
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
         )
 
         runtime.start()
@@ -63,7 +89,9 @@ final class FluxWallRuntimeTests: XCTestCase {
         let runtime = FluxWallRuntime(
             videoDirectory: FileManager.default.temporaryDirectory,
             wallpaperController: FakeWallpaperController(),
-            loginItemService: login
+            loginItemService: login,
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
         )
 
         runtime.setStartAtLogin(true)
@@ -71,6 +99,101 @@ final class FluxWallRuntimeTests: XCTestCase {
 
         XCTAssertEqual(login.setEnabledValues, [true, false])
         XCTAssertEqual(runtime.loginItemStatus, .disabled)
+    }
+
+    func testSetPlaybackSpeedPersistsAndUpdatesWallpaperEngine() throws {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+        runtime.setPlaybackSpeed(.x2)
+
+        XCTAssertEqual(runtime.playbackSpeed, .x2)
+        XCTAssertEqual(defaults.double(forKey: FluxWallSettingsStore.playbackSpeedKey), 2.0)
+        XCTAssertEqual(engine.playbackRates, [2.0])
+    }
+
+    func testAutoPauseInLowPowerModePausesAndResumesPlayback() throws {
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let engine = FakeWallpaperController()
+        let powerMonitor = FakePowerStateMonitor()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: powerMonitor
+        )
+
+        runtime.start()
+        runtime.setAutoPauseInLowPowerMode(true)
+        powerMonitor.push(PowerState(isLowPowerModeEnabled: true, batteryLevel: 63))
+
+        XCTAssertEqual(runtime.playbackState, .paused)
+        XCTAssertEqual(engine.pauseCount, 1)
+
+        powerMonitor.push(PowerState(isLowPowerModeEnabled: false, batteryLevel: 63))
+
+        XCTAssertEqual(runtime.playbackState, .playing)
+        XCTAssertEqual(engine.resumeCount, 1)
+    }
+
+    func testAutoPauseBelowBatteryThresholdPausesAndResumesPlayback() throws {
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let engine = FakeWallpaperController()
+        let powerMonitor = FakePowerStateMonitor()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: powerMonitor
+        )
+
+        runtime.start()
+        runtime.setAutoPauseOnLowBattery(true)
+        powerMonitor.push(PowerState(isLowPowerModeEnabled: false, batteryLevel: 18))
+
+        XCTAssertEqual(runtime.playbackState, .paused)
+        XCTAssertEqual(engine.pauseCount, 1)
+
+        powerMonitor.push(PowerState(isLowPowerModeEnabled: false, batteryLevel: 38))
+
+        XCTAssertEqual(runtime.playbackState, .playing)
+        XCTAssertEqual(engine.resumeCount, 1)
+    }
+
+    func testManualPauseDoesNotAutoResumeWhenBatteryRecovers() throws {
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let engine = FakeWallpaperController()
+        let powerMonitor = FakePowerStateMonitor(initialState: PowerState(isLowPowerModeEnabled: false, batteryLevel: 18))
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: powerMonitor
+        )
+
+        runtime.start()
+        runtime.setAutoPauseOnLowBattery(true)
+        runtime.togglePlayback()
+
+        XCTAssertEqual(runtime.playbackState, .paused)
+
+        powerMonitor.push(PowerState(isLowPowerModeEnabled: false, batteryLevel: 40))
+
+        XCTAssertEqual(runtime.playbackState, .paused)
+        XCTAssertEqual(engine.resumeCount, 0)
     }
 
     private func makeVideoDirectory(names: [String]) throws -> URL {
@@ -91,6 +214,7 @@ final class FluxWallRuntimeTests: XCTestCase {
 private final class FakeWallpaperController: WallpaperControlling {
     private(set) var startedVideos: [URL] = []
     private(set) var replacedVideos: [URL] = []
+    private(set) var playbackRates: [Float] = []
     private(set) var pauseCount = 0
     private(set) var resumeCount = 0
     private(set) var reloadCount = 0
@@ -110,6 +234,10 @@ private final class FakeWallpaperController: WallpaperControlling {
 
     func resume() {
         resumeCount += 1
+    }
+
+    func setPlaybackRate(_ rate: Float) {
+        playbackRates.append(rate)
     }
 
     func reloadScreens() {
@@ -132,5 +260,20 @@ private final class FakeLoginItemService: LoginItemServicing {
     func setEnabled(_ enabled: Bool) throws {
         setEnabledValues.append(enabled)
         status = enabled ? .enabled : .disabled
+    }
+}
+
+@MainActor
+private final class FakePowerStateMonitor: PowerStateMonitoring {
+    var currentState: PowerState
+    var onChange: ((PowerState) -> Void)?
+
+    init(initialState: PowerState = PowerState(isLowPowerModeEnabled: false, batteryLevel: nil)) {
+        self.currentState = initialState
+    }
+
+    func push(_ state: PowerState) {
+        currentState = state
+        onChange?(state)
     }
 }

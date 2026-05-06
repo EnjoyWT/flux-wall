@@ -36,6 +36,7 @@ targets:
       - sdk: AppKit.framework
       - sdk: AVFoundation.framework
       - sdk: CoreGraphics.framework
+      - sdk: IOKit.framework
       - sdk: QuartzCore.framework
       - sdk: ServiceManagement.framework
     settings:
