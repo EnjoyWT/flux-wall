@@ -54,6 +54,7 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
+        static var assetCache: [URL: AVURLAsset] = [:]
         private let player = AVPlayer()
         private var currentURL: URL?
         private var endObserver: NSObjectProtocol?
