@@ -633,8 +633,10 @@ private struct HomeWallpaperView: View {
                         VStack(spacing: 0) {
                             if let items = catalog?.heroCarousel.items, !items.isEmpty {
                                 GeometryReader { geo in
-                                    let overscroll = max(0, geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY)
-                                    let verticalScale = overscroll > 0 ? 1 + (overscroll / 1000) : 1.0
+                                    let minY = geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY
+                                    let overscroll = max(0, minY)
+                                    // 整体容器的缩放比例，跟随下拉深度增加
+                                    let containerScale = overscroll > 0 ? 1 + (overscroll / 1200) : 1.0
 
                                     ZStack(alignment: .bottom) {
                                         HeroCarouselView(
@@ -644,7 +646,7 @@ private struct HomeWallpaperView: View {
                                             favoritesStore: favoritesStore,
                                             openDetail: openDetail
                                         )
-                                        .scaleEffect(x: 1, y: verticalScale, anchor: .top)
+                                        .scaleEffect(containerScale, anchor: .top)
                                         .offset(y: -overscroll)
 
                                         CarouselThumbnails(
