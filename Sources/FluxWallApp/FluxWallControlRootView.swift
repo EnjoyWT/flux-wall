@@ -74,7 +74,7 @@ struct FluxWallControlRootView: View {
                     .zIndex(5)
             }
         }
-        .foregroundStyle(Color(white: 0.15))
+        .foregroundStyle(.white)
         .frame(minWidth: FluxWallVisualDesign.minimumWindowSize.width, minHeight: FluxWallVisualDesign.minimumWindowSize.height)
     }
 
@@ -89,10 +89,9 @@ struct FluxWallControlRootView: View {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
-
+                
                 Text("Flux Wall")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.black)
             }
             .padding(.trailing, 10)
 
@@ -101,17 +100,17 @@ struct FluxWallControlRootView: View {
                     TopNavigationButton(
                         item: item,
                         isSelected: section == item,
-                        action: {
+                        action: { 
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                section = item
+                                section = item 
                             }
                         }
                     )
                 }
             }
-
+            
             Spacer()
-
+            
             // Status Info
             HStack(spacing: 20) {
                 VStack(alignment: .trailing, spacing: 0) {
@@ -119,12 +118,12 @@ struct FluxWallControlRootView: View {
                         .font(.system(size: 10, weight: .semibold))
                     Text(runtime.playbackState.label)
                         .font(.system(size: 8))
-                        .foregroundStyle(.black.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
-
+                
                 Image(systemName: "person.circle.fill")
                     .font(.system(size: 20))
-                    .foregroundStyle(.black.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.8))
             }
         }
         .padding(.horizontal, 20)
@@ -272,15 +271,15 @@ private struct TopNavigationButton: View {
                 .background {
                     if isSelected {
                         Capsule()
-                            .fill(.black.opacity(0.1))
+                            .fill(.white.opacity(0.15))
                     } else if isHovered {
                         Capsule()
-                            .fill(.black.opacity(0.05))
+                            .fill(.white.opacity(0.08))
                     }
                 }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? .black : .black.opacity(0.5))
+        .foregroundStyle(isSelected ? .white : .white.opacity(0.6))
         .onHover { isHovered = $0 }
     }
 }
@@ -455,7 +454,7 @@ private struct ThumbnailCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(.black.opacity(isSelected ? 0.2 : (isHovered ? 0.4 : 0)), lineWidth: isSelected || isHovered ? 2 : 0)
+                        .stroke(.white.opacity(isSelected ? 0.6 : (isHovered ? 0.9 : 0)), lineWidth: isSelected || isHovered ? 2 : 0)
                 }
                 .scaleEffect(isSelected || isHovered ? 1.05 : 1.0)
         }
@@ -514,7 +513,7 @@ private struct WallpaperSectionRow: View {
                 if let subtitle = section.subtitle {
                     Text(subtitle)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.black.opacity(0.4))
+                        .foregroundStyle(.white.opacity(0.4))
                         .padding(.horizontal, 60)
                 }
             }
@@ -556,7 +555,7 @@ private struct LibraryWallpaperView: View {
                         .font(.system(size: 32, weight: .bold))
                     Text("Your collection of \(items.count) saved wallpapers")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.black.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
 
                 if items.isEmpty {
@@ -598,7 +597,7 @@ private struct WallpaperDetailView: View {
                 .ignoresSafeArea()
 
             LinearGradient(
-                colors: [.white.opacity(0.3), .clear, .black.opacity(0.4)],
+                colors: [.black.opacity(0.6), .clear, .black.opacity(0.6)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -652,8 +651,8 @@ private struct WallpaperDetailView: View {
                 .frame(height: 44)
             }
             .buttonStyle(.plain)
-            .background(item.previewURL == nil ? .gray.opacity(0.3) : .black, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .foregroundStyle(item.previewURL == nil ? .white.opacity(0.5) : .white)
+            .background(item.previewURL == nil ? .gray.opacity(0.3) : .white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .foregroundStyle(item.previewURL == nil ? .white.opacity(0.5) : .black)
             .disabled(item.previewURL == nil)
             .offset(y: -10)
             .padding(.trailing, 10)
@@ -673,7 +672,7 @@ private struct SettingsWallpaperView: View {
                         .font(.system(size: 22, weight: .bold))
                     Text("Startup, playback, and power behavior for your desktop wallpaper.")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.black.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
 
                 HStack(spacing: 8) {
@@ -708,7 +707,7 @@ private struct SettingsWallpaperView: View {
                     } footer: {
                         Text(runtime.isStartAtLoginEnabled ? "Flux Wall will launch at the next login." : "Flux Wall stays out of startup items until you enable it.")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.black.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.55))
                     }
 
                     SettingsFeatureCard(
@@ -731,7 +730,7 @@ private struct SettingsWallpaperView: View {
                     } footer: {
                         Text("Current speed: \(runtime.playbackSpeed.label).")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.black.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.55))
                     }
 
                     SettingsFeatureCard(
@@ -753,7 +752,7 @@ private struct SettingsWallpaperView: View {
                     } footer: {
                         Text(lowPowerFooterText)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.black.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.55))
                     }
 
                     SettingsFeatureCard(
@@ -775,7 +774,7 @@ private struct SettingsWallpaperView: View {
                     } footer: {
                         Text(lowBatteryFooterText)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.black.opacity(0.55))
+                            .foregroundStyle(.white.opacity(0.55))
                     }
                 }
             }
@@ -840,10 +839,10 @@ private struct SettingsFeatureCard<Control: View, Footer: View>: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                     Text(subtitle)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.black.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.62))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -861,9 +860,9 @@ private struct SettingsFeatureCard<Control: View, Footer: View>: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            accent.opacity(0.12),
-                            .black.opacity(0.02),
-                            .black.opacity(0.05)
+                            accent.opacity(0.18),
+                            .white.opacity(0.05),
+                            .black.opacity(0.22)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -871,7 +870,7 @@ private struct SettingsFeatureCard<Control: View, Footer: View>: View {
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(.black.opacity(0.08), lineWidth: 1)
+                        .stroke(.white.opacity(0.10), lineWidth: 1)
                 }
         }
     }
@@ -892,13 +891,13 @@ private struct PlaybackSpeedButton: View {
                 .frame(height: 22)
                 .background {
                     Capsule()
-                        .fill(isSelected ? .black : .black.opacity(isHovered ? 0.08 : 0.04))
+                        .fill(isSelected ? .white : .white.opacity(isHovered ? 0.12 : 0.07))
                 }
                 .overlay {
                     Capsule()
-                        .stroke(.black.opacity(isSelected ? 0 : 0.08), lineWidth: 1)
+                        .stroke(.white.opacity(isSelected ? 0 : 0.12), lineWidth: 1)
                 }
-                .foregroundStyle(isSelected ? .white : .black)
+                .foregroundStyle(isSelected ? .black : .white)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -916,13 +915,13 @@ private struct SettingsBadge: View {
             .frame(height: 18)
             .background {
                 Capsule()
-                    .fill(tone.opacity(0.12))
+                    .fill(tone.opacity(0.18))
                     .overlay {
                         Capsule()
-                            .stroke(tone.opacity(0.24), lineWidth: 1)
+                            .stroke(tone.opacity(0.32), lineWidth: 1)
                     }
             }
-            .foregroundStyle(tone.opacity(0.8))
+            .foregroundStyle(.white.opacity(0.9))
     }
 }
 
@@ -951,7 +950,7 @@ private struct WallpaperCard: View {
 
                 // Content Gradient for text readability - only show on hover
                 LinearGradient(
-                    colors: [.white.opacity(0.9), .white.opacity(0.4), .clear],
+                    colors: [.black.opacity(0.6), .clear],
                     startPoint: .bottom,
                     endPoint: .center
                 )
@@ -962,7 +961,6 @@ private struct WallpaperCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.black)
                         .lineLimit(1)
                         .opacity(isHovered ? 1.0 : 0)
                 }
@@ -1027,10 +1025,10 @@ private struct PosterImageView: View {
                     .scaledToFill()
             } else {
                 Rectangle()
-                    .fill(Color(white: 0.92))
+                    .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
                 Image(systemName: "photo.on.rectangle")
                     .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.black.opacity(0.15))
+                    .foregroundStyle(.white.opacity(0.38))
             }
         }
         .clipped()
@@ -1064,7 +1062,7 @@ private struct MetadataLine: View {
             }
         }
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(.black.opacity(0.6))
+        .foregroundStyle(.white.opacity(0.7))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
     }
@@ -1160,15 +1158,15 @@ private struct IconButton: View {
                 .frame(width: 44, height: 44)
                 .background {
                     Circle()
-                        .fill(.black.opacity(isHovered ? 0.08 : 0.04))
+                        .fill(.white.opacity(isHovered ? 0.15 : 0.1))
                 }
                 .overlay {
                     Circle()
-                        .stroke(.black.opacity(0.05), lineWidth: 1)
+                        .stroke(.white.opacity(0.1), lineWidth: 1)
                 }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(active ? Color(red: 1.0, green: 0.25, blue: 0.22) : .black)
+        .foregroundStyle(active ? Color(red: 1.0, green: 0.25, blue: 0.22) : .white)
         .onHover { isHovered = $0 }
     }
 }
@@ -1186,10 +1184,9 @@ private struct EmptyCatalogView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.black)
                 Text(message)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.black.opacity(0.4))
+                    .foregroundStyle(.white.opacity(0.4))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1197,10 +1194,10 @@ private struct EmptyCatalogView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.black.opacity(0.02))
+                .fill(.white.opacity(0.04))
                 .overlay {
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(.black.opacity(0.05), lineWidth: 1)
+                        .stroke(.white.opacity(0.08), lineWidth: 1)
                 }
         }
     }
@@ -1209,23 +1206,23 @@ private struct EmptyCatalogView: View {
 private struct FluxWallBackground: View {
     var body: some View {
         ZStack {
-            Color(white: 0.98)
-
+            Color.black
+            
             Group {
                 Circle()
-                    .fill(Color.blue.opacity(0.1))
+                    .fill(Color.blue.opacity(0.15))
                     .frame(width: 600, height: 600)
                     .blur(radius: 100)
                     .offset(x: -200, y: -200)
-
+                
                 Circle()
-                    .fill(Color.purple.opacity(0.1))
+                    .fill(Color.purple.opacity(0.15))
                     .frame(width: 600, height: 600)
                     .blur(radius: 100)
                     .offset(x: 300, y: 300)
-
+                
                 Circle()
-                    .fill(Color.indigo.opacity(0.08))
+                    .fill(Color.indigo.opacity(0.1))
                     .frame(width: 500, height: 500)
                     .blur(radius: 80)
                     .offset(x: 100, y: -100)

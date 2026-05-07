@@ -23,6 +23,27 @@ final class FluxWallRuntimeTests: XCTestCase {
         XCTAssertTrue(runtime.autoPauseOnLowBattery)
     }
 
+    func testInitializesSelectedVideoFromDefaults() throws {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let directory = try makeVideoDirectory(names: ["a.mp4", "selected.mp4"])
+        let selectedVideo = directory.appendingPathComponent("selected.mp4").standardizedFileURL
+        defaults.set(selectedVideo.absoluteString, forKey: FluxWallSettingsStore.selectedVideoURLKey)
+
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: FakeWallpaperController(),
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+
+        XCTAssertEqual(runtime.selectedVideo, selectedVideo)
+        XCTAssertEqual(runtime.playbackState, .playing)
+    }
+
     func testStartSelectsFirstVideoAndStartsWallpaperEngine() throws {
         let directory = try makeVideoDirectory(names: ["b.mp4", "a.mp4"])
         let engine = FakeWallpaperController()

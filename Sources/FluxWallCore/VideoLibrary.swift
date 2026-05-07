@@ -35,7 +35,7 @@ public enum VideoLibrary {
         }
 
         return enumerator
-            .compactMap { $0 as? URL }
+            .compactMap { ($0 as? URL)?.standardizedFileURL }
             .filter { url in
                 guard url.pathExtension.lowercased() == "mp4" else {
                     return false

@@ -68,6 +68,7 @@ public final class FluxWallRuntime: ObservableObject {
         self.playbackSpeed = settings.playbackSpeed
         self.autoPauseInLowPowerMode = settings.autoPauseInLowPowerMode
         self.autoPauseOnLowBattery = settings.autoPauseOnLowBattery
+        self.selectedVideo = settings.selectedVideoURL
         self.powerState = powerMonitor.currentState
         self.currentPowerState = powerMonitor.currentState
         self.powerMonitor.onChange = { [weak self] state in
@@ -100,7 +101,7 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public func start() {
-        rescanVideos(startIfPossible: false)
+        rescanVideos(startIfPossible: true)
     }
 
     public func rescanVideos(startIfPossible: Bool = false) {
@@ -122,7 +123,11 @@ public final class FluxWallRuntime: ObservableObject {
             currentSelection: selectedVideo,
             forceStart: startIfPossible
         )
-        selectedVideo = result.selection
+        
+        if selectedVideo != result.selection {
+            selectedVideo = result.selection
+            settingsStore.setSelectedVideoURL(result.selection)
+        }
 
         if result.shouldStart {
             wantsPlayback = true
@@ -136,11 +141,13 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public func selectVideo(_ video: URL) {
-        guard videos.contains(video) || isPreparedLocalVideo(video) else {
+        let standardizedVideo = video.standardizedFileURL
+        guard videos.contains(standardizedVideo) || isPreparedLocalVideo(standardizedVideo) else {
             return
         }
 
-        selectedVideo = video
+        selectedVideo = standardizedVideo
+        settingsStore.setSelectedVideoURL(standardizedVideo)
         wantsPlayback = true
         applyPlaybackPreferences()
     }
