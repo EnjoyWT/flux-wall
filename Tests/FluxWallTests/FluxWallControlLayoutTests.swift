@@ -36,10 +36,25 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("Text(\"Back to Explore\")"))
     }
 
-    func testCarouselThumbnailCardUsesVideoThumbnailView() throws {
+    func testCarouselThumbnailCardUsesPosterImageView() throws {
         let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
 
-        XCTAssertTrue(source.contains("VideoThumbnailView(item: item)"))
+        XCTAssertTrue(source.contains("PosterImageView(url: item.posterURL)"))
+    }
+
+    func testHeroAndDetailUseHighQualityPreviewAndWallpaperButtonUsesMasterURL() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("previewURL: item.previewHDURL"))
+        XCTAssertTrue(source.contains(".foregroundStyle(item.masterURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))"))
+        XCTAssertTrue(source.contains(".disabled(item.masterURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))"))
+    }
+
+    func testPreviewPlaybackWaitsForLocalCacheInsteadOfUsingRemoteVideoURLDirectly() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("item.resolvedPlayablePreviewURL(preferHD: prefersHDPreview)"))
+        XCTAssertFalse(source.contains("if shouldUsePreview, let url = previewURL ?? item.previewURL"))
     }
 
     private func fluxWallControlRootViewSourceURL() -> URL {

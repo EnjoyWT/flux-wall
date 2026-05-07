@@ -299,6 +299,7 @@ public final class WallspaceRemoteCatalogLoader: WallspaceCatalogLoading {
             isPro: record.isPro ?? false,
             posterURL: localPosterURL(for: id) ?? remotePosterURL(for: id),
             previewURL: localPreviewURL(for: id) ?? remotePreviewURL(for: id),
+            previewHDURL: localPreviewHDURL(for: id) ?? remotePreviewHDURL(for: id),
             masterURL: localMasterURL(for: id) ?? remoteMasterURL(for: id)
         )
     }
@@ -312,6 +313,12 @@ public final class WallspaceRemoteCatalogLoader: WallspaceCatalogLoading {
     private func remotePreviewURL(for id: String) -> URL {
         mediaBaseURL
             .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("preview.mp4")
+    }
+
+    private func remotePreviewHDURL(for id: String) -> URL {
+        mediaBaseURL
+            .appendingPathComponent(id, isDirectory: true)
             .appendingPathComponent("previewhd.mp4")
     }
 
@@ -322,6 +329,15 @@ public final class WallspaceRemoteCatalogLoader: WallspaceCatalogLoading {
     }
 
     private func localPreviewURL(for id: String) -> URL? {
+        let candidates = [
+            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
+            cacheRoot.appendingPathComponent("videos/\(id).mp4")
+        ]
+
+        return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL
+    }
+
+    private func localPreviewHDURL(for id: String) -> URL? {
         let candidates = [
             cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),

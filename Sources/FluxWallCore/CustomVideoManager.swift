@@ -56,7 +56,9 @@ public final class CustomVideoManager {
                     id: id,
                     title: title,
                     posterURL: thumbnailURL,
-                    previewURL: url
+                    previewURL: url,
+                    previewHDURL: url,
+                    masterURL: url
                 )
             }
     }

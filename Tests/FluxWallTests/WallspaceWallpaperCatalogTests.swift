@@ -38,11 +38,14 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.heroCarousel.items.map(\.id), ["111"])
         XCTAssertEqual(catalog.heroCarousel.items.first?.title, "Hero Motion")
         XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.lastPathComponent, "111.mp4")
-        XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.deletingLastPathComponent().lastPathComponent, "previewhd")
-        XCTAssertNil(catalog.heroCarousel.items.first?.posterURL)
+        XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.deletingLastPathComponent().lastPathComponent, "preview")
+        XCTAssertEqual(catalog.heroCarousel.items.first?.previewHDURL?.lastPathComponent, "111.mp4")
+        XCTAssertEqual(catalog.heroCarousel.items.first?.previewHDURL?.deletingLastPathComponent().lastPathComponent, "previewhd")
+        XCTAssertEqual(catalog.heroCarousel.items.first?.posterURL?.absoluteString, "https://s4.wallspace.app/wallpaper/111/poster.webp")
         XCTAssertEqual(catalog.trending.title, "Latest Collection")
         XCTAssertEqual(catalog.trending.items.first?.previewURL?.deletingLastPathComponent().lastPathComponent, "preview")
-        XCTAssertEqual(catalog.editorsPick.items.first?.previewURL, nil)
+        XCTAssertEqual(catalog.editorsPick.items.first?.previewURL?.absoluteString, "https://s4.wallspace.app/wallpaper/333/preview.mp4")
+        XCTAssertEqual(catalog.editorsPick.items.first?.previewHDURL?.absoluteString, "https://s4.wallspace.app/wallpaper/333/previewhd.mp4")
         XCTAssertEqual(catalog.allItems.map(\.id), ["111", "222", "333"])
     }
 
@@ -76,7 +79,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
 
         let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }).load().heroCarousel.items.first)
 
-        XCTAssertNil(item.posterURL)
+        XCTAssertEqual(item.posterURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/poster.webp")
     }
 
     func testMalformedCacheFallsBackToLocalPreviewVideos() throws {
@@ -91,6 +94,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.heroCarousel.items.map(\.id), ["123456"])
         XCTAssertEqual(catalog.heroCarousel.items.first?.title, "Motion 123456")
         XCTAssertEqual(catalog.heroCarousel.items.first?.previewURL?.lastPathComponent, "123456.mp4")
+        XCTAssertEqual(catalog.heroCarousel.items.first?.previewHDURL?.lastPathComponent, "123456.mp4")
     }
 
     private func makeCacheRoot() throws -> URL {

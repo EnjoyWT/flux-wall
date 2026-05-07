@@ -14,6 +14,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
     public let isPro: Bool
     public let posterURL: URL?
     public let previewURL: URL?
+    public let previewHDURL: URL?
     public let masterURL: URL?
 
     public init(
@@ -30,6 +31,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         isPro: Bool = false,
         posterURL: URL? = nil,
         previewURL: URL? = nil,
+        previewHDURL: URL? = nil,
         masterURL: URL? = nil
     ) {
         self.id = id
@@ -45,6 +47,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         self.isPro = isPro
         self.posterURL = posterURL
         self.previewURL = previewURL
+        self.previewHDURL = previewHDURL
         self.masterURL = masterURL
     }
 }
@@ -191,8 +194,9 @@ public final class WallspaceCacheCatalogLoader {
             fileSize: record.fileSize,
             durationSeconds: record.durationSeconds,
             isPro: record.isPro ?? false,
-            posterURL: posterURL(for: id),
-            previewURL: previewURL(for: id),
+            posterURL: localPosterURL(for: id) ?? remotePosterURL(for: id),
+            previewURL: localPreviewURL(for: id) ?? remotePreviewURL(for: id),
+            previewHDURL: localPreviewHDURL(for: id) ?? remotePreviewHDURL(for: id),
             masterURL: masterURL(for: id)
         )
     }
@@ -204,8 +208,9 @@ public final class WallspaceCacheCatalogLoader {
             return WallspaceWallpaperItem(
                 id: id,
                 title: "Motion \(id)",
-                posterURL: posterURL(for: id),
+                posterURL: localPosterURL(for: id) ?? remotePosterURL(for: id),
                 previewURL: url,
+                previewHDURL: localPreviewHDURL(for: id) ?? url,
                 masterURL: masterURL(for: id)
             )
         }
@@ -249,13 +254,33 @@ public final class WallspaceCacheCatalogLoader {
         return urls
     }
 
-    private func previewURL(for id: String) -> URL? {
+    private func localPreviewURL(for id: String) -> URL? {
+        let candidates = [
+            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
+            cacheRoot.appendingPathComponent("videos/\(id).mp4")
+        ]
+        return candidates.first { fileManager.fileExists(atPath: $0.path) }
+    }
+
+    private func localPreviewHDURL(for id: String) -> URL? {
         let candidates = [
             cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/\(id).mp4")
         ]
         return candidates.first { fileManager.fileExists(atPath: $0.path) }
+    }
+
+    private func remotePreviewURL(for id: String) -> URL {
+        mediaBaseURL
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("preview.mp4")
+    }
+
+    private func remotePreviewHDURL(for id: String) -> URL {
+        mediaBaseURL
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("previewhd.mp4")
     }
 
     private func masterURL(for id: String) -> URL {
@@ -273,7 +298,7 @@ public final class WallspaceCacheCatalogLoader {
         return fileManager.fileExists(atPath: candidate.path) ? candidate : nil
     }
 
-    private func posterURL(for id: String) -> URL? {
+    private func localPosterURL(for id: String) -> URL? {
         let keyedDirectories = [
             cacheRoot.appendingPathComponent("images/posters", isDirectory: true),
             cacheRoot.appendingPathComponent("images/thumbnails", isDirectory: true)
@@ -289,6 +314,12 @@ public final class WallspaceCacheCatalogLoader {
         }
 
         return nil
+    }
+
+    private func remotePosterURL(for id: String) -> URL {
+        mediaBaseURL
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("poster.webp")
     }
 
     private func countFiles(in directory: URL, extensions: Set<String>) -> Int {

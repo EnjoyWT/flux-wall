@@ -63,13 +63,18 @@ final class WallspaceRemoteCatalogLoaderTests: XCTestCase {
         let item = try XCTUnwrap(catalog.heroCarousel.items.first)
 
         XCTAssertEqual(item.posterURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/poster.webp")
-        XCTAssertEqual(item.previewURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/previewhd.mp4")
+        XCTAssertEqual(item.previewURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/preview.mp4")
+        XCTAssertEqual(item.previewHDURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/previewhd.mp4")
+        XCTAssertEqual(item.masterURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/master.mp4")
     }
 
     func testLoaderBuildsMasterWallpaperURLInSource() throws {
         let source = try String(contentsOf: wallspaceRemoteCatalogLoaderSourceURL(), encoding: .utf8)
 
         XCTAssertTrue(source.contains(".appendingPathComponent(\"master.mp4\")"))
+        XCTAssertTrue(source.contains(".appendingPathComponent(\"preview.mp4\")"))
+        XCTAssertTrue(source.contains(".appendingPathComponent(\"previewhd.mp4\")"))
+        XCTAssertTrue(source.contains("previewHDURL: localPreviewHDURL(for: id) ?? remotePreviewHDURL(for: id)"))
         XCTAssertTrue(source.contains("masterURL: localMasterURL(for: id) ?? remoteMasterURL(for: id)"))
     }
 
@@ -120,8 +125,10 @@ final class WallspaceRemoteCatalogLoaderTests: XCTestCase {
     func testPrefersLocallyCachedAssetsWhenAvailable() async throws {
         let cacheRoot = try makeCacheRoot()
         try makeDirectory(cacheRoot.appendingPathComponent("images/posters", isDirectory: true))
+        try makeDirectory(cacheRoot.appendingPathComponent("videos/preview", isDirectory: true))
         try makeDirectory(cacheRoot.appendingPathComponent("videos/previewhd", isDirectory: true))
         try Data("poster".utf8).write(to: cacheRoot.appendingPathComponent("images/posters/444.webp"))
+        try Data("preview".utf8).write(to: cacheRoot.appendingPathComponent("videos/preview/444.mp4"))
         try Data("video".utf8).write(to: cacheRoot.appendingPathComponent("videos/previewhd/444.mp4"))
 
         let loader = WallspaceRemoteCatalogLoader(
@@ -145,7 +152,8 @@ final class WallspaceRemoteCatalogLoaderTests: XCTestCase {
         let item = try XCTUnwrap(catalog.heroCarousel.items.first)
 
         XCTAssertEqual(item.posterURL?.path, cacheRoot.appendingPathComponent("images/posters/444.webp").path)
-        XCTAssertEqual(item.previewURL?.path, cacheRoot.appendingPathComponent("videos/previewhd/444.mp4").path)
+        XCTAssertEqual(item.previewURL?.path, cacheRoot.appendingPathComponent("videos/preview/444.mp4").path)
+        XCTAssertEqual(item.previewHDURL?.path, cacheRoot.appendingPathComponent("videos/previewhd/444.mp4").path)
     }
 
     func testPersistsFetchedHomeResponseIntoAPICache() async throws {

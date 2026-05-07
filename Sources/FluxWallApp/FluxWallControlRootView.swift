@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import FluxWallCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -22,16 +21,19 @@ final class WallpaperCatalogStore: ObservableObject {
 
     private let remoteLoader: any WallspaceCatalogLoading
     private let cacheInspector: WallspaceCacheCatalogLoader
+    private let mediaPrefetcher: any WallspaceMediaPrefetching
     let wallpaperPreparationService: RemoteWallpaperPreparationService
     private var loadTask: Task<Void, Never>?
 
     init(
         remoteLoader: any WallspaceCatalogLoading = WallspaceRemoteCatalogLoader(),
         cacheInspector: WallspaceCacheCatalogLoader = WallspaceCacheCatalogLoader(),
+        mediaPrefetcher: any WallspaceMediaPrefetching = WallspaceMediaPrefetchService(),
         wallpaperPreparationService: RemoteWallpaperPreparationService = RemoteWallpaperPreparationService()
     ) {
         self.remoteLoader = remoteLoader
         self.cacheInspector = cacheInspector
+        self.mediaPrefetcher = mediaPrefetcher
         self.wallpaperPreparationService = wallpaperPreparationService
     }
 
@@ -83,6 +85,12 @@ final class WallpaperCatalogStore: ObservableObject {
         }
     }
 
+    func prefetchDetailAssets(for item: WallspaceWallpaperItem) async {
+        await mediaPrefetcher.prefetchPoster(for: item)
+        await mediaPrefetcher.prefetchPreviewHD(for: item)
+        refreshStats()
+    }
+
     private func loadCatalog(force: Bool) async {
         isLoading = true
         defer {
@@ -92,8 +100,26 @@ final class WallpaperCatalogStore: ObservableObject {
         }
 
         do {
-            catalog = try await remoteLoader.load(forceRefresh: force)
+            let loadedCatalog = try await remoteLoader.load(forceRefresh: force)
+            if let firstHero = loadedCatalog.heroCarousel.items.first {
+                await mediaPrefetcher.prefetchPoster(for: firstHero)
+            }
+            catalog = loadedCatalog
             lastLoadError = nil
+
+            Task {
+                if let firstHero = loadedCatalog.heroCarousel.items.first {
+                    await mediaPrefetcher.prefetchPreviewHD(for: firstHero)
+                    await MainActor.run {
+                        refreshStats()
+                    }
+                }
+
+                await mediaPrefetcher.prefetchCatalogHomeAssets(for: loadedCatalog)
+                await MainActor.run {
+                    refreshStats()
+                }
+            }
         } catch {
             catalog = nil
             lastLoadError = error.localizedDescription
@@ -120,11 +146,16 @@ final class ExplorePageStore: ObservableObject {
     @Published private(set) var loadError: String?
 
     private let service: any WallspaceExplorePageLoading
+    private let mediaPrefetcher: any WallspaceMediaPrefetching
     private var loadTask: Task<Void, Never>?
     private var categoryTask: Task<Void, Never>?
 
-    init(service: any WallspaceExplorePageLoading = WallspaceExplorePageService()) {
+    init(
+        service: any WallspaceExplorePageLoading = WallspaceExplorePageService(),
+        mediaPrefetcher: any WallspaceMediaPrefetching = WallspaceMediaPrefetchService()
+    ) {
         self.service = service
+        self.mediaPrefetcher = mediaPrefetcher
     }
 
     func loadIfNeeded() {
@@ -148,8 +179,12 @@ final class ExplorePageStore: ObservableObject {
             }
 
             do {
-                page = try await service.load(forceRefresh: force)
+                let loadedPage = try await service.load(forceRefresh: force)
+                page = loadedPage
                 loadError = nil
+                Task {
+                    await mediaPrefetcher.prefetchPosters(for: loadedPage.latest.items + loadedPage.popular.items)
+                }
             } catch {
                 if page == nil {
                     loadError = error.localizedDescription
@@ -198,6 +233,9 @@ final class ExplorePageStore: ObservableObject {
                 if selectedCategory?.id == category.id {
                     selectedCategorySection = section
                 }
+                Task {
+                    await mediaPrefetcher.prefetchPosters(for: section.items)
+                }
             } catch {
                 loadError = error.localizedDescription
             }
@@ -219,13 +257,18 @@ final class ExploreListingStore: ObservableObject {
     @Published private(set) var loadMoreError: String?
 
     private let loader: any WallspaceExploreListingLoading
+    private let mediaPrefetcher: any WallspaceMediaPrefetching
     private var activeGeneration = 0
     private var initialTask: Task<Void, Never>?
     private var loadMoreTask: Task<Void, Never>?
     private var lastFailedPage: Int?
 
-    init(loader: any WallspaceExploreListingLoading = WallspaceExplorePageService()) {
+    init(
+        loader: any WallspaceExploreListingLoading = WallspaceExplorePageService(),
+        mediaPrefetcher: any WallspaceMediaPrefetching = WallspaceMediaPrefetchService()
+    ) {
         self.loader = loader
+        self.mediaPrefetcher = mediaPrefetcher
     }
 
     func show(_ target: WallspaceExploreListingTarget) {
@@ -320,6 +363,9 @@ final class ExploreListingStore: ObservableObject {
             initialLoadError = nil
             loadMoreError = nil
             lastFailedPage = nil
+            Task {
+                await mediaPrefetcher.prefetchPosters(for: page.items)
+            }
         } catch {
             guard generation == activeGeneration, self.target == target else {
                 return
@@ -354,6 +400,9 @@ final class ExploreListingStore: ObservableObject {
             hasMore = result.pagination?.hasMore ?? false
             loadMoreError = nil
             lastFailedPage = nil
+            Task {
+                await mediaPrefetcher.prefetchPosters(for: result.items)
+            }
         } catch {
             guard generation == activeGeneration, self.target == target else {
                 return
@@ -973,12 +1022,16 @@ private struct HeroCarouselSlide: View {
     let toggleFavorite: () -> Void
     let openDetail: () -> Void
 
+    @State private var isViewHovered = false
+
     var body: some View {
         let heroImageScale = HeroCarouselPresentation.heroBackgroundScale(isSelected: isSelected, overscroll: overscroll)
 
         ZStack(alignment: .bottomLeading) {
             PreviewOrPosterView(
                 item: item,
+                previewURL: item.previewHDURL,
+                prefersHDPreview: true,
                 shouldUsePreview: shouldUsePreview,
                 isPlaying: isSelected
             )
@@ -1020,15 +1073,12 @@ private struct HeroCarouselSlide: View {
                                 .frame(height: 38)
                                 .background(
                                     Capsule(style: .continuous)
-                                        .fill(.white.opacity(0.12))
+                                        .fill(isViewHovered ? .white : .white.opacity(0.85))
                                 )
-                                .overlay {
-                                    Capsule(style: .continuous)
-                                        .stroke(.white.opacity(0.15), lineWidth: 1)
-                                }
+                                .foregroundStyle(.black)
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(.white.opacity(0.9))
+                            .onHover { isViewHovered = $0 }
 
                             IconButton(
                                 systemName: isFavorite ? "heart.fill" : "heart",
@@ -1111,7 +1161,7 @@ private struct ThumbnailCard: View {
 
     var body: some View {
         Button(action: action) {
-            VideoThumbnailView(item: item)
+            PosterImageView(url: item.posterURL)
                 .frame(width: 140, height: 79)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
@@ -1126,87 +1176,6 @@ private struct ThumbnailCard: View {
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isSelected)
-    }
-}
-
-private struct VideoThumbnailView: View {
-    let item: WallspaceWallpaperItem
-
-    @State private var generatedImage: NSImage?
-
-    private static let imageCache = NSCache<NSURL, NSImage>()
-
-    var body: some View {
-        Group {
-            if let generatedImage {
-                Image(nsImage: generatedImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                PosterImageView(url: item.posterURL)
-            }
-        }
-        .task(id: item.previewURL?.absoluteString) {
-            await loadThumbnail()
-        }
-    }
-
-    @MainActor
-    private func loadThumbnail() async {
-        guard let url = item.previewURL else {
-            generatedImage = nil
-            return
-        }
-
-        if let cachedImage = Self.imageCache.object(forKey: url as NSURL) {
-            generatedImage = cachedImage
-            return
-        }
-
-        do {
-            let image = try await Self.generateThumbnail(for: url)
-            Self.imageCache.setObject(image, forKey: url as NSURL)
-            guard item.previewURL == url else {
-                return
-            }
-            generatedImage = image
-        } catch {
-            guard item.previewURL == url else {
-                return
-            }
-            generatedImage = nil
-        }
-    }
-
-    private static func generateThumbnail(for url: URL) async throws -> NSImage {
-        try await withCheckedThrowingContinuation { continuation in
-            let asset = AVURLAsset(url: url)
-            let generator = AVAssetImageGenerator(asset: asset)
-            generator.appliesPreferredTrackTransform = true
-            generator.requestedTimeToleranceBefore = .zero
-            generator.requestedTimeToleranceAfter = .zero
-            generator.maximumSize = CGSize(width: 320, height: 180)
-
-            let time = NSValue(time: CMTime(seconds: 0, preferredTimescale: 600))
-            generator.generateCGImagesAsynchronously(forTimes: [time]) { _, imageRef, _, result, error in
-                switch result {
-                case .succeeded:
-                    if let imageRef {
-                        continuation.resume(returning: NSImage(cgImage: imageRef, size: .zero))
-                    } else {
-                        continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
-                    }
-                case .failed, .cancelled:
-                    continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
-                @unknown default:
-                    continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
-                }
-            }
-        }
-    }
-
-    private enum VideoThumbnailError: Error {
-        case missingFrame
     }
 }
 
@@ -1628,7 +1597,7 @@ private struct LibraryWallpaperView: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     private let columns = [
-        GridItem(.adaptive(minimum: 260, maximum: 300), spacing: 20)
+        GridItem(.adaptive(minimum: 200, maximum: 280), spacing: 20)
     ]
 
     var body: some View {
@@ -1728,7 +1697,7 @@ private struct WallpaperDetailView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PreviewOrPosterView(item: item, isPlaying: true) {
+            PreviewOrPosterView(item: item, previewURL: item.previewHDURL, prefersHDPreview: true, isPlaying: true) {
                 withAnimation(.easeOut(duration: 0.6)) {
                     isLoading = false
                 }
@@ -1737,31 +1706,27 @@ private struct WallpaperDetailView: View {
             .ignoresSafeArea()
             .overlay {
                 if isLoading {
-                    ZStack {
-                        Color.black
+                    VStack(spacing: 20) {
+                        Spacer()
+                            .frame(height: 100)
 
-                        VStack(spacing: 20) {
-                            Spacer()
-                                .frame(height: 100)
-                            
-                            ProgressView()
-                                .controlSize(.small)
+                        ProgressView()
+                            .controlSize(.small)
 
-                            Text("Preparing high-quality preview...")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.8))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.white.opacity(0.05))
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                                )
-                                .tracking(0.5)
-                            
-                            Spacer()
-                        }
+                        Text("Preparing high-quality preview...")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.05))
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                            )
+                            .tracking(0.5)
+
+                        Spacer()
                     }
                     .transition(.opacity)
                 }
@@ -1793,11 +1758,8 @@ private struct WallpaperDetailView: View {
                 .padding(FluxWallVisualDesign.padding)
             }
         }
-        .onAppear {
-            // 背景预下载视频，确保第二次打开或设置为壁纸时秒开
-            Task {
-                try? await catalogStore.wallpaperPreparationService.prepareVideo(for: item)
-            }
+        .task(id: item.id) {
+            await catalogStore.prefetchDetailAssets(for: item)
         }
     }
 
@@ -1836,8 +1798,8 @@ private struct WallpaperDetailView: View {
                 Capsule(style: .continuous)
                     .stroke(.white.opacity(0.15), lineWidth: 1)
             }
-            .foregroundStyle(item.previewURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
-            .disabled(item.previewURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
+            .foregroundStyle(item.masterURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
+            .disabled(item.masterURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
             .offset(y: -10)
             .padding(.trailing, 10)
         }
@@ -2184,16 +2146,18 @@ private struct WallpaperCard: View {
 
 private struct PreviewOrPosterView: View {
     let item: WallspaceWallpaperItem
+    var previewURL: URL? = nil
+    var prefersHDPreview = false
     var shouldUsePreview = true
     var isPlaying = true
     var onReady: (() -> Void)? = nil
 
     var body: some View {
-        if shouldUsePreview, let url = item.previewURL {
+        if shouldUsePreview, let url = item.resolvedPlayablePreviewURL(preferHD: prefersHDPreview) {
             FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying, onReady: onReady)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            PosterImageView(url: item.posterURL)
+            PosterImageView(url: item.resolvedPosterURL())
         }
     }
 }
@@ -2203,8 +2167,8 @@ private struct PosterImageView: View {
 
     var body: some View {
         ZStack {
-            if let url, !url.isFileURL {
-                KFImage(url)
+            if let displayURL, !displayURL.isFileURL {
+                KFImage(displayURL)
                     .resizable()
                     .onFailure { error in
                         print("Kingfisher error: \(error)")
@@ -2227,10 +2191,29 @@ private struct PosterImageView: View {
     }
 
     private var image: NSImage? {
+        guard let displayURL else {
+            return nil
+        }
+        return NSImage(contentsOf: displayURL)
+    }
+
+    private var displayURL: URL? {
         guard let url else {
             return nil
         }
-        return NSImage(contentsOf: url)
+        guard !url.isFileURL,
+              url.lastPathComponent == "poster.webp"
+        else {
+            return url
+        }
+
+        let itemID = url.deletingLastPathComponent().lastPathComponent
+        let cachedPoster = FluxWallCachePaths.postersRoot.appendingPathComponent("\(itemID).webp")
+        if FileManager.default.fileExists(atPath: cachedPoster.path) {
+            return cachedPoster.standardizedFileURL
+        }
+
+        return url
     }
 
     private var placeholder: some View {

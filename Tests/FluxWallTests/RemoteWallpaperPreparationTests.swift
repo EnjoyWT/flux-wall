@@ -52,6 +52,27 @@ final class RemoteWallpaperPreparationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: localURL), Data("remote-video".utf8))
     }
 
+    func testDownloadsMasterURLInsteadOfPreviewURLWhenBothExist() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let downloadFile = cacheRoot.appendingPathComponent("temp-master-download.mp4")
+        try Data("master-video".utf8).write(to: downloadFile)
+
+        let session = FakeWallspaceHTTPSession(downloadFileURL: downloadFile)
+        let service = RemoteWallpaperPreparationService(session: session, cacheRoot: cacheRoot)
+        let item = WallspaceWallpaperItem(
+            id: "333",
+            title: "Master Wallpaper",
+            previewURL: URL(string: "https://media.example.test/wallpaper/333/previewhd.mp4"),
+            masterURL: URL(string: "https://media.example.test/wallpaper/333/master.mp4")
+        )
+
+        let localURL = try await service.prepareVideo(for: item)
+
+        XCTAssertEqual(session.downloadedURLs.map(\.absoluteString), ["https://media.example.test/wallpaper/333/master.mp4"])
+        XCTAssertEqual(localURL.deletingLastPathComponent().lastPathComponent, "Wallpapers")
+        XCTAssertEqual(try Data(contentsOf: localURL), Data("master-video".utf8))
+    }
+
     private func makeCacheRoot() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

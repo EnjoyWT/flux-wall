@@ -6,9 +6,11 @@ import XCTest
 final class WallpaperCatalogStoreTests: XCTestCase {
     func testInitDoesNotStartLoadingUntilRequested() async throws {
         let loader = CountingCatalogLoader(catalogs: [sampleCatalog()])
+        let prefetcher = RecordingMediaPrefetcher()
         let store = WallpaperCatalogStore(
             remoteLoader: loader,
-            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] })
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
         )
 
         await Task.yield()
@@ -21,13 +23,17 @@ final class WallpaperCatalogStoreTests: XCTestCase {
 
         XCTAssertEqual(loader.callCount, 1)
         XCTAssertEqual(store.catalog?.heroCarousel.items.first?.id, "hero-1")
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        XCTAssertEqual(posterIDs, ["hero-1"])
     }
 
     func testLoadIfNeededDoesNotRefetchLoadedCatalog() async throws {
         let loader = CountingCatalogLoader(catalogs: [sampleCatalog(), refreshedCatalog()])
+        let prefetcher = RecordingMediaPrefetcher()
         let store = WallpaperCatalogStore(
             remoteLoader: loader,
-            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] })
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
         )
 
         store.loadIfNeeded()
@@ -37,13 +43,17 @@ final class WallpaperCatalogStoreTests: XCTestCase {
 
         XCTAssertEqual(loader.callCount, 1)
         XCTAssertEqual(store.catalog?.heroCarousel.items.first?.id, "hero-1")
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        XCTAssertEqual(posterIDs, ["hero-1"])
     }
 
     func testForceReloadRefetchesCatalog() async throws {
         let loader = CountingCatalogLoader(catalogs: [sampleCatalog(), refreshedCatalog()])
+        let prefetcher = RecordingMediaPrefetcher()
         let store = WallpaperCatalogStore(
             remoteLoader: loader,
-            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] })
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
         )
 
         store.loadIfNeeded()
@@ -53,6 +63,8 @@ final class WallpaperCatalogStoreTests: XCTestCase {
 
         XCTAssertEqual(loader.callCount, 2)
         XCTAssertEqual(store.catalog?.heroCarousel.items.first?.id, "hero-2")
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        XCTAssertEqual(posterIDs, ["hero-1", "hero-2"])
     }
 
     private func waitUntilLoaded(_ store: WallpaperCatalogStore, file: StaticString = #filePath, line: UInt = #line) async throws {
@@ -105,6 +117,26 @@ final class WallpaperCatalogStoreTests: XCTestCase {
             try? FileManager.default.removeItem(at: url)
         }
         return url
+    }
+}
+
+private actor RecordingMediaPrefetcher: WallspaceMediaPrefetching {
+    private var posterIDs: [String] = []
+
+    func prefetchPoster(for item: WallspaceWallpaperItem) async {
+        posterIDs.append(item.id)
+    }
+
+    func prefetchPreview(for item: WallspaceWallpaperItem) async {}
+
+    func prefetchPreviewHD(for item: WallspaceWallpaperItem) async {}
+
+    func prefetchPosters(for items: [WallspaceWallpaperItem]) async {}
+
+    func prefetchCatalogHomeAssets(for catalog: WallspaceWallpaperCatalog) async {}
+
+    func recordedPosterIDs() -> [String] {
+        posterIDs
     }
 }
 

@@ -4,6 +4,8 @@ public enum FluxWallCachePaths {
     public static let root = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Library/Caches/FluxWall", isDirectory: true)
 
+    public static let imagesRoot = root.appendingPathComponent("images", isDirectory: true)
+    public static let postersRoot = imagesRoot.appendingPathComponent("posters", isDirectory: true)
     public static let wallpapersRoot = root.appendingPathComponent("Wallpapers", isDirectory: true)
     public static let videosRoot = root.appendingPathComponent("videos", isDirectory: true)
     public static let previewDirectory = videosRoot.appendingPathComponent("preview", isDirectory: true)
