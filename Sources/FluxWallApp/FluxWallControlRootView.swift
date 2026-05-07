@@ -277,9 +277,6 @@ struct FluxWallControlRootView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Flux Wall")
                         .font(.system(size: 16, weight: .bold))
-                    Text("Desktop Motion")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.45))
                 }
             }
             .padding(.trailing, 10)
@@ -738,13 +735,20 @@ private struct CatalogErrorState: View {
 
             Button(action: retry) {
                 Text("Retry")
-                    .font(.system(size: 14, weight: .bold))
-                    .padding(.horizontal, 18)
-                    .frame(height: 40)
+                    .font(.system(size: 12, weight: .bold))
+                    .padding(.horizontal, 20)
+                    .frame(height: 38)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(.white.opacity(0.12))
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(.white.opacity(0.15), lineWidth: 1)
+                    }
             }
             .buttonStyle(.plain)
-            .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .foregroundStyle(.black)
+            .foregroundStyle(.white.opacity(0.9))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(48)
@@ -820,51 +824,58 @@ private struct HeroCarouselSlide: View {
 
             HeroCarouselOverlayContent {
                 VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("FEATURED")
-                            .font(.system(size: 11, weight: .black))
-                            .tracking(1.4)
-                            .foregroundStyle(.white.opacity(0.82))
+                    VStack(alignment: .leading, spacing: 32) { // 增加整体大间距
+                        VStack(alignment: .leading, spacing: 4) { // 标题和Featured靠拢
+                            Text("FEATURED")
+                                .font(.system(size: 9, weight: .black))
+                                .tracking(2.0)
+                                .foregroundStyle(.white.opacity(0.45))
 
-                        Text(item.title)
-                            .font(.system(size: 50, weight: .heavy))
-                            .lineLimit(2)
-                            .frame(maxWidth: 620, alignment: .leading)
+                            Text(item.title)
+                                .font(.system(size: 24, weight: .bold))
+                                .lineLimit(2)
+                                .frame(maxWidth: 440, alignment: .leading)
+                                .foregroundStyle(.white.opacity(0.95))
+                        }
 
                         HeroCarouselMetadataRow(item: item)
-                    }
+                            .padding(.top, -12) // 调整元数据位置，让它贴近标题区
 
-                    HStack(spacing: 12) {
-                        Button(action: openDetail) {
-                            HStack(spacing: 8) {
-                                Text("View Wallpaper")
-                                Image(systemName: "arrow.up.right")
-                            }
-                            .font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 28)
-                            .frame(height: 56)
-                            .background(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.92),
-                                        Color.white.opacity(0.78)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
+                        HStack(spacing: 14) {
+                            Button(action: openDetail) {
+                                HStack(spacing: 6) {
+                                    Text("View Wallpaper")
+                                    Image(systemName: "arrow.up.right")
+                                        .font(.system(size: 9))
+                                }
+                                .font(.system(size: 12, weight: .bold))
+                                .padding(.horizontal, 20)
+                                .frame(height: 38)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(.white.opacity(0.12))
                                 )
-                            )
-                            .clipShape(Capsule(style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Color.black.opacity(0.74))
+                                .overlay {
+                                    Capsule(style: .continuous)
+                                        .stroke(.white.opacity(0.15), lineWidth: 1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.white.opacity(0.9))
 
-                        IconButton(
-                            systemName: isFavorite ? "heart.fill" : "heart",
-                            active: isFavorite,
-                            action: toggleFavorite
-                        )
-                        .foregroundStyle(.white.opacity(0.92))
-                        .background(.white.opacity(0.06), in: Circle())
+                            IconButton(
+                                systemName: isFavorite ? "heart.fill" : "heart",
+                                active: isFavorite,
+                                action: toggleFavorite
+                            )
+                            .font(.system(size: 13))
+                            .frame(width: 38, height: 38)
+                            .background(.white.opacity(0.08), in: Circle())
+                            .overlay {
+                                Circle()
+                                    .stroke(.white.opacity(0.1), lineWidth: 1)
+                            }
+                        }
                     }
                 }
             }
@@ -876,13 +887,13 @@ private struct HeroCarouselMetadataRow: View {
     let item: WallspaceWallpaperItem
 
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 18) {
             Text(item.heroCategoryText)
             Text(item.resolutionText)
             Text(item.fileSizeText)
         }
-        .font(.system(size: 15, weight: .semibold))
-        .foregroundStyle(.white.opacity(0.72))
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white.opacity(0.45))
         .lineLimit(1)
         .minimumScaleFactor(0.85)
     }
@@ -894,7 +905,7 @@ private struct HeroCarouselOverlayContent<Content: View>: View {
     var body: some View {
         content
             .padding(.horizontal, 60)
-            .padding(.bottom, 130)
+            .padding(.bottom, 120)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
@@ -1427,17 +1438,21 @@ private struct WallpaperDetailView: View {
                     )
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: catalogStore.applyingWallpaperIDs.contains(item.id) ? "arrow.down.circle" : "desktopcomputer")
-                    Text(catalogStore.applyingWallpaperIDs.contains(item.id) ? "Applying..." : "Set as Wallpaper")
-                }
-                .font(.system(size: 15, weight: .bold))
-                .padding(.horizontal, 24)
-                .frame(height: 44)
+                Text(catalogStore.applyingWallpaperIDs.contains(item.id) ? "Applying..." : "Set as Wallpaper")
+                    .font(.system(size: 12, weight: .bold))
+                    .padding(.horizontal, 20)
+                    .frame(height: 38)
             }
             .buttonStyle(.plain)
-            .background(item.previewURL == nil ? .gray.opacity(0.3) : .white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .foregroundStyle(item.previewURL == nil ? .white.opacity(0.5) : .black)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.white.opacity(0.12))
+            )
+            .overlay {
+                Capsule(style: .continuous)
+                    .stroke(.white.opacity(0.15), lineWidth: 1)
+            }
+            .foregroundStyle(item.previewURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
             .disabled(item.previewURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
             .offset(y: -10)
             .padding(.trailing, 10)
