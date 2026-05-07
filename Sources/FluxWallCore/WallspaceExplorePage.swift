@@ -49,12 +49,32 @@ public struct WallspacePagination: Codable, Equatable, Sendable {
     public let limit: Int?
     public let totalPages: Int?
     public let total: Int?
+    public let nextPage: Int?
+    public let hasMore: Bool?
+    public let mode: String?
+    public let type: String?
+    public let sortBy: String?
 
-    public init(page: Int? = nil, limit: Int? = nil, totalPages: Int? = nil, total: Int? = nil) {
+    public init(
+        page: Int? = nil,
+        limit: Int? = nil,
+        totalPages: Int? = nil,
+        total: Int? = nil,
+        nextPage: Int? = nil,
+        hasMore: Bool? = nil,
+        mode: String? = nil,
+        type: String? = nil,
+        sortBy: String? = nil
+    ) {
         self.page = page
         self.limit = limit
         self.totalPages = totalPages
         self.total = total
+        self.nextPage = nextPage
+        self.hasMore = hasMore
+        self.mode = mode
+        self.type = type
+        self.sortBy = sortBy
     }
 
     enum CodingKeys: String, CodingKey {
@@ -62,6 +82,11 @@ public struct WallspacePagination: Codable, Equatable, Sendable {
         case limit
         case totalPages = "total_pages"
         case total
+        case nextPage = "next_page"
+        case hasMore = "has_more"
+        case mode
+        case type
+        case sortBy = "sort_by"
     }
 }
 
@@ -76,21 +101,18 @@ public struct WallspaceWallpaperFeedResponse: Codable, Equatable, Sendable {
 }
 
 public struct WallspaceExplorePage: Equatable, Sendable {
-    public let categories: [WallspaceCategory]
     public let latest: WallspaceWallpaperSection
     public let popular: WallspaceWallpaperSection
-    public let discover: WallspaceWallpaperSection
+    public let categories: [WallspaceCategory]
 
     public init(
-        categories: [WallspaceCategory],
         latest: WallspaceWallpaperSection,
         popular: WallspaceWallpaperSection,
-        discover: WallspaceWallpaperSection
+        categories: [WallspaceCategory]
     ) {
-        self.categories = categories
         self.latest = latest
         self.popular = popular
-        self.discover = discover
+        self.categories = categories
     }
 }
 
@@ -124,12 +146,10 @@ public final class WallspaceExplorePageService: WallspaceExplorePageLoading {
         }
 
         async let categories = categoriesLoader.fetchCategories(forceRefresh: forceRefresh)
-        async let latest = wallpaperLoader.fetchWallpapers(mode: "recent", limit: 6, page: 1, type: nil, forceRefresh: forceRefresh)
-        async let popular = wallpaperLoader.fetchWallpapers(mode: "download", limit: 15, page: 1, type: nil, forceRefresh: forceRefresh)
-        async let discover = wallpaperLoader.fetchWallpapers(mode: "random", limit: 6, page: 1, type: nil, forceRefresh: forceRefresh)
+        async let latest = wallpaperLoader.fetchWallpapers(mode: "recent", limit: 8, page: 1, type: nil, forceRefresh: forceRefresh)
+        async let popular = wallpaperLoader.fetchWallpapers(mode: "download", limit: 8, page: 1, type: nil, forceRefresh: forceRefresh)
 
         let page = WallspaceExplorePage(
-            categories: try await categories.categories.filter(\.isActive),
             latest: makeSection(
                 title: "Latest Wallpapers",
                 subtitle: "Fresh drops from the latest community uploads",
@@ -140,11 +160,7 @@ public final class WallspaceExplorePageService: WallspaceExplorePageLoading {
                 subtitle: "Trending wallpapers loved by the community",
                 response: try await popular
             ),
-            discover: makeSection(
-                title: "Discover Community Wallpapers",
-                subtitle: "A rotating mix of hidden gems and unexpected picks",
-                response: try await discover
-            )
+            categories: try await categories.categories.filter(\.isActive)
         )
 
         cachedPage = page

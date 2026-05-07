@@ -218,27 +218,37 @@ struct FluxWallControlRootView: View {
         ZStack(alignment: .top) {
             FluxWallBackground()
 
-            if let detailItem {
+            // 列表层：绝对静止，仅禁用交互
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .disabled(detailItem != nil)
+
+            // 导航栏
+            topNavigationBar
+                .zIndex(5)
+                .opacity(detailItem == nil ? 1 : 0)
+                .allowsHitTesting(detailItem == nil)
+
+            // 详情层
+            if let item = detailItem {
                 WallpaperDetailView(
-                    item: detailItem,
+                    item: item,
                     runtime: runtime,
                     catalogStore: catalogStore,
                     favoritesStore: favoritesStore,
                     onBack: {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                             self.detailItem = nil
                         }
                     },
                     onRuntimeAction: onRuntimeAction
                 )
-                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                .background(Color.black) // 详情页加个背景盖住列表
+                .transition(.asymmetric(
+                    insertion: .move(edge: .trailing),
+                    removal: .move(edge: .trailing).combined(with: .opacity)
+                ))
                 .zIndex(10)
-            } else {
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                topNavigationBar
-                    .zIndex(5)
             }
         }
         .foregroundStyle(.white)
@@ -975,66 +985,91 @@ private struct ExploreWallpaperView: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     var body: some View {
-        Group {
-            if isLoading && page == nil {
-                ProgressView()
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let loadError, page == nil {
-                CatalogErrorState(title: "Failed to load Explore", message: loadError, retry: retry)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 36) {
-                        ExploreHeader(selectedCategory: selectedCategory)
-                        ExploreCategoryStrip(
-                            categories: page?.categories ?? [],
-                            selectedCategory: selectedCategory,
-                            selectCategory: selectCategory
-                        )
+        mainContent
+    }
 
-                        if let selectedCategory {
-                            if isCategoryLoading && selectedCategorySection == nil {
-                                ProgressView()
-                                    .controlSize(.large)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.top, 16)
-                            } else if let selectedCategorySection {
-                                WallpaperSectionRow(
-                                    section: selectedCategorySection,
-                                    favoritesStore: favoritesStore,
-                                    openDetail: openDetail
-                                )
-                            } else if let loadError {
-                                CatalogErrorState(
-                                    title: "Failed to load \(selectedCategory.name)",
-                                    message: loadError,
-                                    retry: retry
-                                )
-                                .frame(maxWidth: .infinity)
-                            }
-                        } else if let page {
-                            WallpaperSectionRow(
-                                section: page.latest,
-                                favoritesStore: favoritesStore,
-                                openDetail: openDetail
-                            )
+    @ViewBuilder
+    private var mainContent: some View {
+        if isLoading && page == nil {
+            loadingView
+        } else if let loadError, page == nil {
+            errorView(title: "Failed to load Explore", message: loadError)
+        } else {
+            contentScrollView
+        }
+    }
 
-                            WallpaperSectionRow(
-                                section: page.popular,
-                                favoritesStore: favoritesStore,
-                                openDetail: openDetail
-                            )
+    @ViewBuilder
+    private var loadingView: some View {
+        ProgressView()
+            .controlSize(.large)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
-                            WallpaperSectionRow(
-                                section: page.discover,
-                                favoritesStore: favoritesStore,
-                                openDetail: openDetail
-                            )
-                        }
-                    }
-                    .padding(.bottom, 100)
-                }
+    @ViewBuilder
+    private func errorView(title: String, message: String) -> some View {
+        CatalogErrorState(title: title, message: message, retry: retry)
+    }
+
+    @ViewBuilder
+    private var contentScrollView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 36) {
+                ExploreHeader(selectedCategory: selectedCategory)
+                ExploreCategoryStrip(
+                    categories: page?.categories ?? [],
+                    selectedCategory: selectedCategory,
+                    selectCategory: selectCategory
+                )
+
+                categoryContent
             }
+            .padding(.bottom, 100)
+        }
+    }
+
+    @ViewBuilder
+    private var categoryContent: some View {
+        if let selectedCategory {
+            selectedCategoryView(selectedCategory)
+        } else if let page {
+            defaultExploreView(page)
+        }
+    }
+
+    @ViewBuilder
+    private func selectedCategoryView(_ category: WallspaceCategory) -> some View {
+        if isCategoryLoading && selectedCategorySection == nil {
+            ProgressView()
+                .controlSize(.large)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 16)
+        } else if let selectedCategorySection {
+            WallpaperSectionRow(
+                section: selectedCategorySection,
+                favoritesStore: favoritesStore,
+                openDetail: openDetail
+            )
+        } else if let loadError {
+            errorView(title: "Failed to load \(category.name)", message: loadError)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func defaultExploreView(_ page: WallspaceExplorePage) -> some View {
+        VStack(alignment: .leading, spacing: 36) {
+            WallpaperSectionRow(
+                section: page.latest,
+                favoritesStore: favoritesStore,
+                openDetail: openDetail
+            )
+
+            WallpaperSectionRow(
+                section: page.popular,
+                favoritesStore: favoritesStore,
+                openDetail: openDetail
+            )
         }
     }
 }
