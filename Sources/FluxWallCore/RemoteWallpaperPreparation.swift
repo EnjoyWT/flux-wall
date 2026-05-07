@@ -24,7 +24,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
             return previewURL.standardizedFileURL
         }
 
-        if let existingURL = existingLocalVideoURL(for: item.id) {
+        if let existingURL = existingLocalVideoURL(for: item.id, requiresMasterWallpaper: item.masterURL != nil) {
             return existingURL
         }
 
@@ -48,13 +48,20 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
         return destinationURL.standardizedFileURL
     }
 
-    private func existingLocalVideoURL(for id: String) -> URL? {
-        let candidates = [
-            cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/\(id).mp4")
-        ]
+    private func existingLocalVideoURL(for id: String, requiresMasterWallpaper: Bool) -> URL? {
+        let candidates: [URL]
+        if requiresMasterWallpaper {
+            candidates = [
+                cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4")
+            ]
+        } else {
+            candidates = [
+                cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4"),
+                cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
+                cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
+                cacheRoot.appendingPathComponent("videos/\(id).mp4")
+            ]
+        }
         return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL
     }
 }
