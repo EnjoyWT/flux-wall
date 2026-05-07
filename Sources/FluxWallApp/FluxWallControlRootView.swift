@@ -1073,7 +1073,7 @@ private struct HeroCarouselSlide: View {
                                 .frame(height: 38)
                                 .background(
                                     Capsule(style: .continuous)
-                                        .fill(isViewHovered ? .white : .white.opacity(0.85))
+                                        .fill(isViewHovered ? .white : .white.opacity(0.8))
                                 )
                                 .foregroundStyle(.black)
                             }
@@ -1694,10 +1694,17 @@ private struct WallpaperDetailView: View {
     let onRuntimeAction: () -> Void
 
     @State private var isLoading = true
+    @State private var isLocalPreviewReady = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PreviewOrPosterView(item: item, previewURL: item.previewHDURL, prefersHDPreview: true, isPlaying: true) {
+            PreviewOrPosterView(
+                item: item,
+                previewURL: item.previewHDURL,
+                prefersHDPreview: true,
+                shouldUsePreview: isLocalPreviewReady,
+                isPlaying: true
+            ) {
                 withAnimation(.easeOut(duration: 0.6)) {
                     isLoading = false
                 }
@@ -1706,10 +1713,7 @@ private struct WallpaperDetailView: View {
             .ignoresSafeArea()
             .overlay {
                 if isLoading {
-                    VStack(spacing: 20) {
-                        Spacer()
-                            .frame(height: 100)
-
+                    VStack(spacing: 14) {
                         ProgressView()
                             .controlSize(.small)
 
@@ -1725,9 +1729,9 @@ private struct WallpaperDetailView: View {
                                     .stroke(Color.white.opacity(0.2), lineWidth: 1)
                             )
                             .tracking(0.5)
-
-                        Spacer()
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 96)
                     .transition(.opacity)
                 }
             }
@@ -1759,7 +1763,13 @@ private struct WallpaperDetailView: View {
             }
         }
         .task(id: item.id) {
+            isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
+            isLoading = !isLocalPreviewReady
             await catalogStore.prefetchDetailAssets(for: item)
+            isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
+            if !isLocalPreviewReady {
+                isLoading = false
+            }
         }
     }
 

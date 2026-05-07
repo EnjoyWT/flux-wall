@@ -8,10 +8,10 @@ public enum FluxWallVisualDesign {
     public static let sidebarWidth: CGFloat = 0
     public static let circleControlSize: CGFloat = 58
     public static let wallpaperSectionCardSize = CGSize(
-        width: 310,
-        height: 310 / heroAspectRatio
+        width: 280,
+        height: 280 / heroAspectRatio
     )
-    public static let wallpaperSectionCardSpacing: CGFloat = 20
+    public static let wallpaperSectionCardSpacing: CGFloat = 18
     
     // Corner Radii
     public static let cardCornerRadius: CGFloat = 24

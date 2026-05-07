@@ -57,6 +57,22 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("if shouldUsePreview, let url = previewURL ?? item.previewURL"))
     }
 
+    func testDetailViewPromotesPosterToPreviewOnlyAfterLocalPreviewBecomesReady() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("@State private var isLocalPreviewReady = false"))
+        XCTAssertTrue(source.contains("shouldUsePreview: isLocalPreviewReady"))
+        XCTAssertTrue(source.contains("isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil"))
+    }
+
+    func testDetailLoadingOverlayUsesTopAlignedFrameInsteadOfSpacerDrivenLayout() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)"))
+        XCTAssertTrue(source.contains(".padding(.top, 96)"))
+        XCTAssertFalse(source.contains("Spacer()\n                            .frame(height: 100)"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
