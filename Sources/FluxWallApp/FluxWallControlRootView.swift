@@ -986,15 +986,7 @@ private struct HeroCarouselSlide: View {
             .layoutPriority(-1)
             .clipped()
 
-            LinearGradient(
-                colors: [
-                    .black.opacity(0.86),
-                    .black.opacity(0.36),
-                    .clear
-                ],
-                startPoint: .bottom,
-                endPoint: .top
-            )
+            // 彻底移除全屏/大范围渐变蒙层，保持原色
 
             HeroCarouselOverlayContent {
                 VStack(alignment: .leading, spacing: 20) {
@@ -1300,19 +1292,13 @@ private struct ExploreCategoryGridCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
 
                 RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
-                    .fill(.black.opacity(isHovered ? 0.18 : 0.32))
-
-                LinearGradient(
-                    colors: [.black.opacity(0.82), .clear],
-                    startPoint: .bottom,
-                    endPoint: .top
-                )
-                .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
+                    .fill(.black.opacity(isHovered ? 0.05 : 0.1)) // 极大降低常驻蒙层感
 
                 Text(category.name)
                     .font(.system(size: 18, weight: .black))
                     .foregroundStyle(.white)
                     .padding(18)
+                    .shadow(color: .black.opacity(0.8), radius: 4, x: 0, y: 2) // 用文字阴影代替全图蒙层
             }
             .overlay {
                 RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
@@ -1702,13 +1688,8 @@ private struct WallpaperDetailView: View {
                 }
             }
 
-            LinearGradient(
-                colors: [.black.opacity(0.4), .clear, .black.opacity(0.5)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
+            // 移除详情页蒙层，保持 100% 透明原色
+            
             VStack {
                 detailBar
                     .padding(FluxWallVisualDesign.padding)
