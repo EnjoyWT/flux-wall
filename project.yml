@@ -1,4 +1,8 @@
 name: FluxWall
+packages:
+  Kingfisher:
+    url: https://github.com/onevcat/Kingfisher.git
+    from: 8.0.0
 options:
   bundleIdPrefix: local.fluxwall
   deploymentTarget:
@@ -33,6 +37,7 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "15.0"
     dependencies:
+      - package: Kingfisher
       - sdk: AppKit.framework
       - sdk: AVFoundation.framework
       - sdk: CoreGraphics.framework
@@ -55,6 +60,7 @@ targets:
     dependencies:
       - target: FluxWallCore
         embed: true
+      - package: Kingfisher
       - sdk: AppKit.framework
       - sdk: AVFoundation.framework
     info:

@@ -3,19 +3,19 @@ import XCTest
 
 @MainActor
 final class WallspaceExplorePageServiceTests: XCTestCase {
-    func testLoadsExploreModulesFromWallspaceEndpoints() async throws {
+    func testLoadsExploreModulesInLatestCategoriesPopularShape() async throws {
         let service = WallspaceExplorePageService(
             categoriesLoader: FakeWallspaceCategoriesLoader(
                 response: WallspaceCategoriesResponse(categories: [
                     WallspaceCategory(id: 1, name: "Nature", wallpaperKey: 123, isActive: true),
-                    WallspaceCategory(id: 3, name: "Anime", wallpaperKey: 456, isActive: true)
+                    WallspaceCategory(id: 3, name: "Anime", wallpaperKey: 456, isActive: true),
+                    WallspaceCategory(id: 9, name: "Sci-fi", wallpaperKey: 789, isActive: false)
                 ])
             ),
             wallpaperLoader: FakeWallspaceWallpaperListingLoader(
                 modeResponses: [
                     "recent": wallpapersResponse([wallpaperRecord(key: 101, title: "Latest Hero")]),
-                    "download": wallpapersResponse([wallpaperRecord(key: 202, title: "Popular Hero")]),
-                    "random": wallpapersResponse([wallpaperRecord(key: 303, title: "Discover Hero")])
+                    "download": wallpapersResponse([wallpaperRecord(key: 202, title: "Popular Hero")])
                 ],
                 categoryResponses: [:]
             ),
@@ -30,8 +30,30 @@ final class WallspaceExplorePageServiceTests: XCTestCase {
         XCTAssertEqual(page.latest.items.map(\.id), ["101"])
         XCTAssertEqual(page.popular.title, "Most Popular Wallpapers")
         XCTAssertEqual(page.popular.items.map(\.id), ["202"])
-        XCTAssertEqual(page.discover.title, "Discover Community Wallpapers")
-        XCTAssertEqual(page.discover.items.map(\.id), ["303"])
+    }
+
+    func testDecodesLivePaginationFields() throws {
+        let data = """
+        {
+          "wallpapers": [],
+          "pagination": {
+            "page": 1,
+            "limit": 8,
+            "next_page": 2,
+            "has_more": true,
+            "mode": "recent",
+            "type": null
+          }
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(WallspaceWallpaperFeedResponse.self, from: data)
+
+        XCTAssertEqual(response.pagination?.page, 1)
+        XCTAssertEqual(response.pagination?.limit, 8)
+        XCTAssertEqual(response.pagination?.nextPage, 2)
+        XCTAssertEqual(response.pagination?.hasMore, true)
+        XCTAssertEqual(response.pagination?.mode, "recent")
     }
 
     func testLoadsCategoryDetailUsingCategoryEndpoint() async throws {

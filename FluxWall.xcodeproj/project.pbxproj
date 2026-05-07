@@ -10,12 +10,14 @@
 		06EBE6B91C74C807AE05E0FF /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C698B4EE7027EC5F4A767429 /* AppKit.framework */; };
 		2446C4240C73CF73B526E013 /* VideoLoopController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D573EACC526384D9EE8E29 /* VideoLoopController.swift */; };
 		395520C6947997C134E912DD /* FluxWallCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 46EA1220B1CE688F89C8A982 /* FluxWallCore.framework */; };
+		3ADA1AAAD056645B21EEE3E3 /* AppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = 5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */; };
 		43502C192D08BA52C6534C68 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C698B4EE7027EC5F4A767429 /* AppKit.framework */; };
 		46FDFF9D27223A849F5837F2 /* WallspaceExplorePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FBA687AC1C4AB1830D7CDB /* WallspaceExplorePage.swift */; };
 		47BF8DCA626FD7096EB5ACE5 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F312A440CCA69AB7CF5F41E /* main.swift */; };
 		4A00F70B9B441F36799CECE5 /* LoginItemService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7447C12A1EC69C2B4EB5770E /* LoginItemService.swift */; };
 		4C0F057157704E39AF403C8C /* FavoriteWallpaperStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121B53D6D28A16DF1B53ECD7 /* FavoriteWallpaperStore.swift */; };
 		596AB159155F808036295CAB /* FluxWallControlWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2608F1D03386F668B2A683FD /* FluxWallControlWindowController.swift */; };
+		5A6D44F4076C665C357F6BDE /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 15755FD122550000DB0AD4B0 /* Kingfisher */; };
 		5CB53D7544536D7AD7FFE645 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 23DACBB723CC3877CAEFEEE2 /* QuartzCore.framework */; };
 		5ED19080DD66A8D0D554A7E7 /* WallpaperWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1073FB8D317F7F27B7B68E03 /* WallpaperWindow.swift */; };
 		69B0F71A67D77B607A18DAB7 /* FluxWallSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */; };
@@ -29,6 +31,7 @@
 		A21BA4F3A867378EDE94AE8B /* VideoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D9D17BB01BDD7B545B5C45 /* VideoLibrary.swift */; };
 		A367686A7D58B2762A90172C /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5489824EAF163A98DA201C2A /* CoreGraphics.framework */; };
 		AA1B912FEDE80E7782C98D69 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1789DF52F96549ED6AB0C7A5 /* AVFoundation.framework */; };
+		AA758AA74FE4FCDAAB7FAB8F /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 586BFBED2C670FD792FCC876 /* Kingfisher */; };
 		B6541F5A98DD0DF9888C1051 /* FluxWallPreviewPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E183C3AD56D0D28C3A22A3CB /* FluxWallPreviewPlayerView.swift */; };
 		B69BF639CB6C6AA0ABCF9D00 /* WallspaceRemoteCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 882DCEB15DC00ED12EDA8835 /* WallspaceRemoteCatalog.swift */; };
 		B94CE0003250A33B4583AA3A /* VideoSelectionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF0AC88FFC1A2EE26FDC2CD /* VideoSelectionPolicy.swift */; };
@@ -81,6 +84,7 @@
 		49D9D17BB01BDD7B545B5C45 /* VideoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoLibrary.swift; sourceTree = "<group>"; };
 		5052F0F26D919E67FB2D9A71 /* PowerStateMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerStateMonitor.swift; sourceTree = "<group>"; };
 		5489824EAF163A98DA201C2A /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AppIcon.png; sourceTree = "<group>"; };
 		6DDC31444C52F9F956284325 /* FluxWallVisualDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallVisualDesign.swift; sourceTree = "<group>"; };
 		737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallSettingsStore.swift; sourceTree = "<group>"; };
 		7447C12A1EC69C2B4EB5770E /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
@@ -105,6 +109,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A6D44F4076C665C357F6BDE /* Kingfisher in Frameworks */,
 				43502C192D08BA52C6534C68 /* AppKit.framework in Frameworks */,
 				C2A8902951608EBCCA239618 /* AVFoundation.framework in Frameworks */,
 				A367686A7D58B2762A90172C /* CoreGraphics.framework in Frameworks */,
@@ -119,6 +124,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				395520C6947997C134E912DD /* FluxWallCore.framework in Frameworks */,
+				AA758AA74FE4FCDAAB7FAB8F /* Kingfisher in Frameworks */,
 				06EBE6B91C74C807AE05E0FF /* AppKit.framework in Frameworks */,
 				AA1B912FEDE80E7782C98D69 /* AVFoundation.framework in Frameworks */,
 			);
@@ -135,6 +141,7 @@
 				2608F1D03386F668B2A683FD /* FluxWallControlWindowController.swift */,
 				E183C3AD56D0D28C3A22A3CB /* FluxWallPreviewPlayerView.swift */,
 				0F312A440CCA69AB7CF5F41E /* main.swift */,
+				8C5386B696E6C2FF59FC3215 /* Resources */,
 			);
 			name = FluxWallApp;
 			path = Sources/FluxWallApp;
@@ -157,6 +164,14 @@
 				F41D04F649310754955623A0 /* Frameworks */,
 				6592920A62AD50006AE62916 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		8C5386B696E6C2FF59FC3215 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		EFBC9AA523CD7C0F81E72843 /* FluxWallCore */ = {
@@ -206,6 +221,7 @@
 			buildConfigurationList = 445700F287561D830B5FCE4F /* Build configuration list for PBXNativeTarget "FluxWall" */;
 			buildPhases = (
 				3C82A5876F0746968202B3E2 /* Sources */,
+				A4DF7AA575D6D025CA5EA6EB /* Resources */,
 				BC0488F8E6D6EB64B5719453 /* Frameworks */,
 				2F7040F6D8650053D840928C /* Embed Frameworks */,
 			);
@@ -216,6 +232,7 @@
 			);
 			name = FluxWall;
 			packageProductDependencies = (
+				586BFBED2C670FD792FCC876 /* Kingfisher */,
 			);
 			productName = FluxWall;
 			productReference = E8563B2C63A302DDF9762F88 /* FluxWall.app */;
@@ -234,6 +251,7 @@
 			);
 			name = FluxWallCore;
 			packageProductDependencies = (
+				15755FD122550000DB0AD4B0 /* Kingfisher */,
 			);
 			productName = FluxWallCore;
 			productReference = 46EA1220B1CE688F89C8A982 /* FluxWallCore.framework */;
@@ -268,6 +286,9 @@
 			);
 			mainGroup = 89F5B9A3E96110AB8EA6B415;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F57F6F295F7C823A66841B37 /* XCRemoteSwiftPackageReference "Kingfisher" */,
+			);
 			preferredProjectObjectVersion = 54;
 			projectDirPath = "";
 			projectRoot = "";
@@ -277,6 +298,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A4DF7AA575D6D025CA5EA6EB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3ADA1AAAD056645B21EEE3E3 /* AppIcon.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3C82A5876F0746968202B3E2 /* Sources */ = {
@@ -559,6 +591,30 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F57F6F295F7C823A66841B37 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/onevcat/Kingfisher.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 8.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		15755FD122550000DB0AD4B0 /* Kingfisher */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F57F6F295F7C823A66841B37 /* XCRemoteSwiftPackageReference "Kingfisher" */;
+			productName = Kingfisher;
+		};
+		586BFBED2C670FD792FCC876 /* Kingfisher */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F57F6F295F7C823A66841B37 /* XCRemoteSwiftPackageReference "Kingfisher" */;
+			productName = Kingfisher;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9A3BDB2A8D861CA9BF01F8AB /* Project object */;
 }

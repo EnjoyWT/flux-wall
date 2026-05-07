@@ -2,6 +2,7 @@ import AppKit
 import FluxWallCore
 import SwiftUI
 import UniformTypeIdentifiers
+import Kingfisher
 
 @MainActor
 final class WallpaperCatalogStore: ObservableObject {
@@ -20,7 +21,7 @@ final class WallpaperCatalogStore: ObservableObject {
 
     private let remoteLoader: any WallspaceCatalogLoading
     private let cacheInspector: WallspaceCacheCatalogLoader
-    private let wallpaperPreparationService: RemoteWallpaperPreparationService
+    let wallpaperPreparationService: RemoteWallpaperPreparationService
     private var loadTask: Task<Void, Never>?
 
     init(
@@ -203,6 +204,176 @@ final class ExplorePageStore: ObservableObject {
     }
 }
 
+@MainActor
+final class ExploreListingStore: ObservableObject {
+    @Published private(set) var target: WallspaceExploreListingTarget?
+    @Published private(set) var title = ""
+    @Published private(set) var subtitle: String?
+    @Published private(set) var items: [WallspaceWallpaperItem] = []
+    @Published private(set) var nextPage: Int?
+    @Published private(set) var hasMore = false
+    @Published private(set) var isInitialLoading = false
+    @Published private(set) var isLoadingMore = false
+    @Published private(set) var initialLoadError: String?
+    @Published private(set) var loadMoreError: String?
+
+    private let loader: any WallspaceExploreListingLoading
+    private var activeGeneration = 0
+    private var initialTask: Task<Void, Never>?
+    private var loadMoreTask: Task<Void, Never>?
+    private var lastFailedPage: Int?
+
+    init(loader: any WallspaceExploreListingLoading = WallspaceExplorePageService()) {
+        self.loader = loader
+    }
+
+    func show(_ target: WallspaceExploreListingTarget) {
+        activeGeneration += 1
+        initialTask?.cancel()
+        loadMoreTask?.cancel()
+
+        self.target = target
+        title = target.title
+        subtitle = target.subtitle
+        items = []
+        nextPage = nil
+        hasMore = false
+        initialLoadError = nil
+        loadMoreError = nil
+        lastFailedPage = nil
+
+        let generation = activeGeneration
+        initialTask = Task {
+            await loadInitial(target: target, generation: generation)
+        }
+    }
+
+    func close() {
+        activeGeneration += 1
+        initialTask?.cancel()
+        loadMoreTask?.cancel()
+        target = nil
+        title = ""
+        subtitle = nil
+        items = []
+        nextPage = nil
+        hasMore = false
+        isInitialLoading = false
+        isLoadingMore = false
+        initialLoadError = nil
+        loadMoreError = nil
+        lastFailedPage = nil
+    }
+
+    func refresh() {
+        guard let target else {
+            return
+        }
+        show(target)
+    }
+
+    func loadMoreIfNeeded(currentItemID: String) async {
+        guard hasMore,
+              !isInitialLoading,
+              !isLoadingMore,
+              currentItemID == items.last?.id,
+              let target,
+              let page = nextPage
+        else {
+            return
+        }
+
+        let generation = activeGeneration
+        await loadMore(target: target, page: page, generation: generation)
+    }
+
+    func retryLoadMore() async {
+        guard let target, let page = lastFailedPage, !isLoadingMore else {
+            return
+        }
+
+        let generation = activeGeneration
+        await loadMore(target: target, page: page, generation: generation)
+    }
+
+    private func loadInitial(target: WallspaceExploreListingTarget, generation: Int) async {
+        isInitialLoading = true
+        defer {
+            if generation == activeGeneration {
+                isInitialLoading = false
+                initialTask = nil
+            }
+        }
+
+        do {
+            let page = try await loader.loadPage(for: target, page: 1, forceRefresh: false)
+            guard generation == activeGeneration, self.target == target else {
+                return
+            }
+
+            title = page.title
+            subtitle = page.subtitle
+            items = page.items
+            nextPage = page.pagination?.nextPage
+            hasMore = page.pagination?.hasMore ?? false
+            initialLoadError = nil
+            loadMoreError = nil
+            lastFailedPage = nil
+        } catch {
+            guard generation == activeGeneration, self.target == target else {
+                return
+            }
+            items = []
+            nextPage = nil
+            hasMore = false
+            initialLoadError = error.localizedDescription
+        }
+    }
+
+    private func loadMore(target: WallspaceExploreListingTarget, page: Int, generation: Int) async {
+        isLoadingMore = true
+        loadMoreError = nil
+        defer {
+            if generation == activeGeneration {
+                isLoadingMore = false
+                loadMoreTask = nil
+            }
+        }
+
+        do {
+            let result = try await loader.loadPage(for: target, page: page, forceRefresh: false)
+            guard generation == activeGeneration, self.target == target else {
+                return
+            }
+
+            items = merge(existing: items, with: result.items)
+            title = result.title
+            subtitle = result.subtitle
+            nextPage = result.pagination?.nextPage
+            hasMore = result.pagination?.hasMore ?? false
+            loadMoreError = nil
+            lastFailedPage = nil
+        } catch {
+            guard generation == activeGeneration, self.target == target else {
+                return
+            }
+            loadMoreError = error.localizedDescription
+            lastFailedPage = page
+        }
+    }
+
+    private func merge(existing: [WallspaceWallpaperItem], with incoming: [WallspaceWallpaperItem]) -> [WallspaceWallpaperItem] {
+        var seen = Set(existing.map(\.id))
+        var merged = existing
+
+        for item in incoming where seen.insert(item.id).inserted {
+            merged.append(item)
+        }
+
+        return merged
+    }
+}
+
 struct FluxWallControlRootView: View {
     @ObservedObject var runtime: FluxWallRuntime
     @ObservedObject var catalogStore: WallpaperCatalogStore
@@ -213,23 +384,35 @@ struct FluxWallControlRootView: View {
 
     @State private var section: FluxWallBrowserSection = .home
     @State private var detailItem: WallspaceWallpaperItem?
+    @StateObject private var exploreListingStore = ExploreListingStore()
 
     var body: some View {
         ZStack(alignment: .top) {
             FluxWallBackground()
 
-            // 列表层：绝对静止，仅禁用交互
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .disabled(detailItem != nil)
+                .disabled(detailItem != nil || exploreListingStore.target != nil)
 
-            // 导航栏
             topNavigationBar
                 .zIndex(5)
-                .opacity(detailItem == nil ? 1 : 0)
-                .allowsHitTesting(detailItem == nil)
+                .opacity(detailItem == nil && exploreListingStore.target == nil ? 1 : 0)
+                .allowsHitTesting(detailItem == nil && exploreListingStore.target == nil)
 
-            // 详情层
+            if exploreListingStore.target != nil {
+                ExploreListingPage(
+                    store: exploreListingStore,
+                    favoritesStore: favoritesStore,
+                    openDetail: { detailItem = $0 }
+                )
+                .background(Color.black)
+                .transition(.asymmetric(
+                    insertion: .move(edge: .trailing),
+                    removal: .move(edge: .trailing).combined(with: .opacity)
+                ))
+                .zIndex(9)
+            }
+
             if let item = detailItem {
                 WallpaperDetailView(
                     item: item,
@@ -243,7 +426,7 @@ struct FluxWallControlRootView: View {
                     },
                     onRuntimeAction: onRuntimeAction
                 )
-                .background(Color.black) // 详情页加个背景盖住列表
+                .background(Color.black)
                 .transition(.asymmetric(
                     insertion: .move(edge: .trailing),
                     removal: .move(edge: .trailing).combined(with: .opacity)
@@ -259,36 +442,20 @@ struct FluxWallControlRootView: View {
         .onChange(of: section) { _, newSection in
             if newSection == .explore {
                 exploreStore.loadIfNeeded()
+            } else {
+                exploreListingStore.close()
             }
         }
     }
 
     private var topNavigationBar: some View {
         HStack(spacing: 32) {
-            HStack(spacing: 10) {
-                Image(systemName: "sparkles.rectangle.stack.fill")
-                    .font(.system(size: 14, weight: .bold))
+            HStack(spacing: 0) {
+                Text("Flux Wall")
+                    .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
-                    .background {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 0.14, green: 0.76, blue: 0.84),
-                                        Color(red: 0.10, green: 0.43, blue: 0.97)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                    }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Flux Wall")
-                        .font(.system(size: 16, weight: .bold))
-                }
             }
+            .padding(.leading, 45)
             .padding(.trailing, 10)
 
             HStack(spacing: 4) {
@@ -343,8 +510,8 @@ struct FluxWallControlRootView: View {
                     }
                 }
             }
+            .padding(.trailing, 45)
         }
-        .padding(.horizontal, 20)
         .frame(height: 50)
         .background(Color.clear)
     }
@@ -365,13 +532,10 @@ struct FluxWallControlRootView: View {
             PersistentModuleView(isVisible: section == .explore) {
                 ExploreWallpaperView(
                     page: exploreStore.page,
-                    selectedCategory: exploreStore.selectedCategory,
-                    selectedCategorySection: exploreStore.selectedCategorySection,
                     isLoading: exploreStore.isLoading,
-                    isCategoryLoading: exploreStore.isCategoryLoading,
                     loadError: exploreStore.loadError,
                     retry: { exploreStore.retry(force: true) },
-                    selectCategory: { exploreStore.selectCategory($0) },
+                    listingStore: exploreListingStore,
                     favoritesStore: favoritesStore,
                     openDetail: { detailItem = $0 }
                 )
@@ -974,200 +1138,155 @@ private struct ThumbnailCard: View {
 
 private struct ExploreWallpaperView: View {
     let page: WallspaceExplorePage?
-    let selectedCategory: WallspaceCategory?
-    let selectedCategorySection: WallspaceWallpaperSection?
     let isLoading: Bool
-    let isCategoryLoading: Bool
     let loadError: String?
     let retry: () -> Void
-    let selectCategory: (WallspaceCategory?) -> Void
+    @ObservedObject var listingStore: ExploreListingStore
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     var body: some View {
-        mainContent
-    }
-
-    @ViewBuilder
-    private var mainContent: some View {
         if isLoading && page == nil {
-            loadingView
-        } else if let loadError, page == nil {
-            errorView(title: "Failed to load Explore", message: loadError)
-        } else {
-            contentScrollView
-        }
-    }
-
-    @ViewBuilder
-    private var loadingView: some View {
-        ProgressView()
-            .controlSize(.large)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    @ViewBuilder
-    private func errorView(title: String, message: String) -> some View {
-        CatalogErrorState(title: title, message: message, retry: retry)
-    }
-
-    @ViewBuilder
-    private var contentScrollView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
-                ExploreHeader(selectedCategory: selectedCategory)
-                ExploreCategoryStrip(
-                    categories: page?.categories ?? [],
-                    selectedCategory: selectedCategory,
-                    selectCategory: selectCategory
-                )
-
-                categoryContent
-            }
-            .padding(.bottom, 100)
-        }
-    }
-
-    @ViewBuilder
-    private var categoryContent: some View {
-        if let selectedCategory {
-            selectedCategoryView(selectedCategory)
-        } else if let page {
-            defaultExploreView(page)
-        }
-    }
-
-    @ViewBuilder
-    private func selectedCategoryView(_ category: WallspaceCategory) -> some View {
-        if isCategoryLoading && selectedCategorySection == nil {
             ProgressView()
                 .controlSize(.large)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, 16)
-        } else if let selectedCategorySection {
-            WallpaperSectionRow(
-                section: selectedCategorySection,
-                favoritesStore: favoritesStore,
-                openDetail: openDetail
-            )
-        } else if let loadError {
-            errorView(title: "Failed to load \(category.name)", message: loadError)
-                .frame(maxWidth: .infinity)
-        }
-    }
-
-    @ViewBuilder
-    private func defaultExploreView(_ page: WallspaceExplorePage) -> some View {
-        VStack(alignment: .leading, spacing: 36) {
-            WallpaperSectionRow(
-                section: page.latest,
-                favoritesStore: favoritesStore,
-                openDetail: openDetail
-            )
-
-            WallpaperSectionRow(
-                section: page.popular,
-                favoritesStore: favoritesStore,
-                openDetail: openDetail
-            )
-        }
-    }
-}
-
-private struct ExploreHeader: View {
-    let selectedCategory: WallspaceCategory?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(selectedCategory?.name ?? "Explore")
-                .font(.system(size: 34, weight: .black))
-            Text(selectedCategory == nil ? "Browse categories, new releases, and the most downloaded wallpapers." : "Latest wallpapers in this category.")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.58))
-        }
-        .padding(.horizontal, 60)
-        .padding(.top, 18)
-    }
-}
-
-private struct ExploreCategoryStrip: View {
-    let categories: [WallspaceCategory]
-    let selectedCategory: WallspaceCategory?
-    let selectCategory: (WallspaceCategory?) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Categories")
-                .font(.system(size: 22, weight: .bold))
-                .padding(.horizontal, 60)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    ExploreCategoryAllCard(
-                        isSelected: selectedCategory == nil,
-                        action: { selectCategory(nil) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let loadError, page == nil {
+            CatalogErrorState(title: "Failed to load Explore", message: loadError, retry: retry)
+        } else if let page {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 44) {
+                    ExplorePreviewSection(
+                        section: page.latest,
+                        action: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                listingStore.show(.latest)
+                            }
+                        },
+                        favoritesStore: favoritesStore,
+                        openDetail: openDetail
                     )
 
-                    ForEach(categories) { category in
-                        ExploreCategoryCard(
-                            category: category,
-                            isSelected: selectedCategory?.id == category.id,
-                            action: { selectCategory(category) }
-                        )
-                    }
+                    ExploreCategoriesSection(
+                        categories: page.categories,
+                        openCategory: { category in
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                listingStore.show(.category(id: category.id, name: category.name))
+                            }
+                        }
+                    )
+
+                    ExplorePreviewSection(
+                        section: page.popular,
+                        action: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                listingStore.show(.popular)
+                            }
+                        },
+                        favoritesStore: favoritesStore,
+                        openDetail: openDetail
+                    )
                 }
                 .padding(.horizontal, 60)
+                .padding(.top, 18)
+                .padding(.bottom, 100)
             }
         }
     }
 }
 
-private struct ExploreCategoryAllCard: View {
-    let isSelected: Bool
+private struct ExplorePreviewSection: View {
+    let section: WallspaceWallpaperSection
     let action: () -> Void
+    @ObservedObject var favoritesStore: FavoriteWallpaperStore
+    let openDetail: (WallspaceWallpaperItem) -> Void
 
-    @State private var isHovered = false
+    private let columns = [
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18)
+    ]
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("All")
-                    .font(.system(size: 20, weight: .black))
-                Text("Default explore feed")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.62))
-            }
-            .frame(width: 200, height: 112, alignment: .leading)
-            .padding(.horizontal, 18)
-            .background {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.12, green: 0.19, blue: 0.28),
-                                Color(red: 0.07, green: 0.10, blue: 0.14)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
+        VStack(alignment: .leading, spacing: 20) {
+            ExploreSectionHeader(title: section.title, subtitle: section.subtitle, action: action)
+
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(section.items) { item in
+                    WallpaperCard(
+                        item: item,
+                        isFavorite: favoritesStore.contains(item.id),
+                        toggleFavorite: { favoritesStore.toggle(item.id) },
+                        openDetail: { openDetail(item) }
                     )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(.white.opacity(isSelected ? 0.35 : 0.10), lineWidth: isSelected ? 1.5 : 1)
-                    }
+                }
             }
-            .scaleEffect(isSelected || isHovered ? 1.02 : 1)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isHovered)
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isSelected)
     }
 }
 
-private struct ExploreCategoryCard: View {
+private struct ExploreCategoriesSection: View {
+    let categories: [WallspaceCategory]
+    let openCategory: (WallspaceCategory) -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18)
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Categories")
+                    .font(.system(size: 22, weight: .bold))
+                Text("Browse wallpapers by category")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(categories) { category in
+                    ExploreCategoryGridCard(category: category) {
+                        openCategory(category)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ExploreSectionHeader: View {
+    let title: String
+    let subtitle: String?
+    let action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 22, weight: .bold))
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+            }
+
+            Spacer()
+
+            Button(action: action) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+private struct ExploreCategoryGridCard: View {
     let category: WallspaceCategory
-    let isSelected: Bool
     let action: () -> Void
 
     @State private var isHovered = false
@@ -1176,39 +1295,34 @@ private struct ExploreCategoryCard: View {
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
                 PosterImageView(url: categoryPosterURL)
-                    .frame(width: 200, height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(.black.opacity(isSelected ? 0.12 : (isHovered ? 0.20 : 0.34)))
-                    }
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
+
+                RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
+                    .fill(.black.opacity(isHovered ? 0.18 : 0.32))
 
                 LinearGradient(
-                    colors: [.black.opacity(0.8), .clear],
+                    colors: [.black.opacity(0.82), .clear],
                     startPoint: .bottom,
                     endPoint: .top
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(category.name)
-                        .font(.system(size: 18, weight: .black))
-                    Text("Open category")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.62))
-                }
-                .padding(16)
+                Text(category.name)
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundStyle(.white)
+                    .padding(18)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(.white.opacity(isSelected ? 0.36 : 0.10), lineWidth: isSelected ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
+                    .stroke(.white.opacity(isHovered ? 0.18 : 0.08), lineWidth: 1)
             }
-            .scaleEffect(isSelected || isHovered ? 1.02 : 1)
+            .scaleEffect(isHovered ? 1.02 : 1)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isHovered)
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isSelected)
     }
 
     private var categoryPosterURL: URL? {
@@ -1219,6 +1333,138 @@ private struct ExploreCategoryCard: View {
         return WallspaceAPIConfiguration.live.mediaBaseURL
             .appendingPathComponent(String(wallpaperKey), isDirectory: true)
             .appendingPathComponent("poster.webp")
+    }
+}
+
+private struct ExploreListingPage: View {
+    @ObservedObject var store: ExploreListingStore
+    @ObservedObject var favoritesStore: FavoriteWallpaperStore
+    let openDetail: (WallspaceWallpaperItem) -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18)
+    ]
+
+    var body: some View {
+        if store.isInitialLoading && store.items.isEmpty {
+            ProgressView()
+                .controlSize(.large)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = store.initialLoadError, store.items.isEmpty {
+            CatalogErrorState(title: "Failed to load \(store.title)", message: error, retry: { store.refresh() })
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    ExploreListingHeader(
+                        title: store.title,
+                        subtitle: store.subtitle,
+                        onBack: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                store.close()
+                            }
+                        }
+                    )
+
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                        ForEach(store.items) { item in
+                            WallpaperCard(
+                                item: item,
+                                isFavorite: favoritesStore.contains(item.id),
+                                toggleFavorite: { favoritesStore.toggle(item.id) },
+                                openDetail: { openDetail(item) }
+                            )
+                            .id(item.id)
+                            .onAppear {
+                                Task {
+                                    await store.loadMoreIfNeeded(currentItemID: item.id)
+                                }
+                            }
+                        }
+                    }
+
+                    ExploreListingFooter(store: store)
+                }
+                .padding(.horizontal, 60)
+                .padding(.top, 18)
+                .padding(.bottom, 100)
+            }
+        }
+    }
+}
+
+private struct ExploreListingHeader: View {
+    let title: String
+    let subtitle: String?
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Button(action: onBack) {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.left")
+                    Text("Back to Explore")
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 22, weight: .bold))
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+            }
+        }
+    }
+}
+
+private struct ExploreListingFooter: View {
+    @ObservedObject var store: ExploreListingStore
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if store.isLoadingMore {
+                ProgressView()
+                    .controlSize(.regular)
+            } else if let loadMoreError = store.loadMoreError {
+                Text(loadMoreError)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.58))
+
+                Button(action: {
+                    Task {
+                        await store.retryLoadMore()
+                    }
+                }) {
+                    Text("Load More")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 38)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(.white.opacity(0.12))
+                        )
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .stroke(.white.opacity(0.15), lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.9))
+            } else if !store.hasMore, !store.items.isEmpty {
+                Text("No more wallpapers")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.35))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
     }
 }
 
@@ -1412,7 +1658,7 @@ private struct WallpaperDetailView: View {
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let onBack: () -> Void
     let onRuntimeAction: () -> Void
-    
+
     @State private var isLoading = true
 
     var body: some View {
@@ -1428,15 +1674,28 @@ private struct WallpaperDetailView: View {
                 if isLoading {
                     ZStack {
                         Color.black
-                        
+
                         VStack(spacing: 20) {
+                            Spacer()
+                                .frame(height: 100)
+                            
                             ProgressView()
                                 .controlSize(.small)
-                            
+
                             Text("Preparing high-quality preview...")
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.4))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.white.opacity(0.05))
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                                )
                                 .tracking(0.5)
+                            
+                            Spacer()
                         }
                     }
                     .transition(.opacity)
@@ -1444,7 +1703,7 @@ private struct WallpaperDetailView: View {
             }
 
             LinearGradient(
-                colors: [.black.opacity(0.6), .clear, .black.opacity(0.6)],
+                colors: [.black.opacity(0.4), .clear, .black.opacity(0.5)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -1472,6 +1731,12 @@ private struct WallpaperDetailView: View {
                     Spacer()
                 }
                 .padding(FluxWallVisualDesign.padding)
+            }
+        }
+        .onAppear {
+            // 背景预下载视频，确保第二次打开或设置为壁纸时秒开
+            Task {
+                try? await catalogStore.wallpaperPreparationService.prepareVideo(for: item)
             }
         }
     }
@@ -1868,9 +2133,6 @@ private struct PreviewOrPosterView: View {
         if shouldUsePreview, let url = item.previewURL {
             FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying, onReady: onReady)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay {
-                    Color.black.opacity(0.08)
-                }
         } else {
             PosterImageView(url: item.posterURL)
         }
@@ -1883,16 +2145,15 @@ private struct PosterImageView: View {
     var body: some View {
         Group {
             if let url, !url.isFileURL {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    default:
+                KFImage(url)
+                    .resizable()
+                    .onFailure { error in
+                        print("Kingfisher error: \(error)")
+                    }
+                    .placeholder {
                         placeholder
                     }
-                }
+                    .scaledToFill()
             } else {
                 ZStack {
                     if let image {
@@ -1919,6 +2180,7 @@ private struct PosterImageView: View {
         ZStack {
             Rectangle()
                 .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
             Image(systemName: "photo.on.rectangle")
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.38))

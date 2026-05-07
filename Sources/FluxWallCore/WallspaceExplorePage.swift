@@ -6,6 +6,10 @@ public protocol WallspaceExplorePageLoading: AnyObject, Sendable {
     func loadCategory(id: Int, name: String, forceRefresh: Bool) async throws -> WallspaceWallpaperSection
 }
 
+public protocol WallspaceExploreListingLoading: Sendable {
+    func loadPage(for target: WallspaceExploreListingTarget, page: Int, forceRefresh: Bool) async throws -> WallspaceExploreListingPage
+}
+
 public protocol WallspaceCategoriesLoading: Sendable {
     func fetchCategories(forceRefresh: Bool) async throws -> WallspaceCategoriesResponse
 }
@@ -100,6 +104,64 @@ public struct WallspaceWallpaperFeedResponse: Codable, Equatable, Sendable {
     }
 }
 
+public enum WallspaceExploreListingTarget: Equatable, Sendable {
+    case latest
+    case popular
+    case category(id: Int, name: String)
+
+    public var cacheKey: String {
+        switch self {
+        case .latest:
+            "latest"
+        case .popular:
+            "popular"
+        case .category(let id, _):
+            "category-\(id)"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .latest:
+            "Latest Wallpapers"
+        case .popular:
+            "Most Popular Wallpapers"
+        case .category(_, let name):
+            name
+        }
+    }
+
+    public var subtitle: String? {
+        switch self {
+        case .latest:
+            "Fresh drops from the latest community uploads"
+        case .popular:
+            "Trending wallpapers loved by the community"
+        case .category(_, let name):
+            "Browse the latest wallpapers in \(name)"
+        }
+    }
+}
+
+public struct WallspaceExploreListingPage: Equatable, Sendable {
+    public let title: String
+    public let subtitle: String?
+    public let items: [WallspaceWallpaperItem]
+    public let pagination: WallspacePagination?
+
+    public init(
+        title: String,
+        subtitle: String?,
+        items: [WallspaceWallpaperItem],
+        pagination: WallspacePagination?
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.items = items
+        self.pagination = pagination
+    }
+}
+
 public struct WallspaceExplorePage: Equatable, Sendable {
     public let latest: WallspaceWallpaperSection
     public let popular: WallspaceWallpaperSection
@@ -117,7 +179,7 @@ public struct WallspaceExplorePage: Equatable, Sendable {
 }
 
 @MainActor
-public final class WallspaceExplorePageService: WallspaceExplorePageLoading {
+public final class WallspaceExplorePageService: WallspaceExplorePageLoading, WallspaceExploreListingLoading {
     private let categoriesLoader: any WallspaceCategoriesLoading
     private let wallpaperLoader: any WallspaceWallpaperListingLoading
     private let mediaBaseURL: URL
@@ -186,6 +248,48 @@ public final class WallspaceExplorePageService: WallspaceExplorePageLoading {
         )
         cachedCategorySections[id] = section
         return section
+    }
+
+    public func loadPage(
+        for target: WallspaceExploreListingTarget,
+        page: Int,
+        forceRefresh: Bool = false
+    ) async throws -> WallspaceExploreListingPage {
+        let response: WallspaceWallpaperFeedResponse
+
+        switch target {
+        case .latest:
+            response = try await wallpaperLoader.fetchWallpapers(
+                mode: "recent",
+                limit: 8,
+                page: page,
+                type: nil,
+                forceRefresh: forceRefresh
+            )
+        case .popular:
+            response = try await wallpaperLoader.fetchWallpapers(
+                mode: "download",
+                limit: 8,
+                page: page,
+                type: nil,
+                forceRefresh: forceRefresh
+            )
+        case .category(let id, _):
+            response = try await wallpaperLoader.fetchWallpapers(
+                categoryID: id,
+                limit: 8,
+                page: page,
+                sortBy: "latest",
+                forceRefresh: forceRefresh
+            )
+        }
+
+        return WallspaceExploreListingPage(
+            title: target.title,
+            subtitle: target.subtitle,
+            items: response.wallpapers.map(makeItem(from:)),
+            pagination: response.pagination
+        )
     }
 
     private func makeSection(
