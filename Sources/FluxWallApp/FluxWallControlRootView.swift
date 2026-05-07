@@ -1412,12 +1412,36 @@ private struct WallpaperDetailView: View {
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let onBack: () -> Void
     let onRuntimeAction: () -> Void
+    
+    @State private var isLoading = true
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PreviewOrPosterView(item: item)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ignoresSafeArea()
+            PreviewOrPosterView(item: item, isPlaying: true) {
+                withAnimation(.easeOut(duration: 0.6)) {
+                    isLoading = false
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+            .overlay {
+                if isLoading {
+                    ZStack {
+                        Color.black
+                        
+                        VStack(spacing: 20) {
+                            ProgressView()
+                                .controlSize(.small)
+                            
+                            Text("Preparing high-quality preview...")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.4))
+                                .tracking(0.5)
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
 
             LinearGradient(
                 colors: [.black.opacity(0.6), .clear, .black.opacity(0.6)],
@@ -1838,10 +1862,11 @@ private struct PreviewOrPosterView: View {
     let item: WallspaceWallpaperItem
     var shouldUsePreview = true
     var isPlaying = true
+    var onReady: (() -> Void)? = nil
 
     var body: some View {
         if shouldUsePreview, let url = item.previewURL {
-            FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying)
+            FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying, onReady: onReady)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
                     Color.black.opacity(0.08)
