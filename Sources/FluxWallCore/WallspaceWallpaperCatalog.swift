@@ -14,6 +14,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
     public let isPro: Bool
     public let posterURL: URL?
     public let previewURL: URL?
+    public let masterURL: URL?
 
     public init(
         id: String,
@@ -28,7 +29,8 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         durationSeconds: Int? = nil,
         isPro: Bool = false,
         posterURL: URL? = nil,
-        previewURL: URL? = nil
+        previewURL: URL? = nil,
+        masterURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -43,6 +45,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         self.isPro = isPro
         self.posterURL = posterURL
         self.previewURL = previewURL
+        self.masterURL = masterURL
     }
 }
 
@@ -90,15 +93,18 @@ public final class WallspaceCacheCatalogLoader {
 
     private let cacheRoot: URL
     private let fileManager: FileManager
+    private let mediaBaseURL: URL
     private let customItemsProvider: @MainActor () -> [WallspaceWallpaperItem]
 
     public init(
         cacheRoot: URL = WallspaceCacheCatalogLoader.defaultCacheRoot,
         fileManager: FileManager = .default,
+        mediaBaseURL: URL = WallspaceAPIConfiguration.live.mediaBaseURL,
         customItemsProvider: @escaping @MainActor () -> [WallspaceWallpaperItem] = { CustomVideoManager.shared.loadCustomVideos() }
     ) {
         self.cacheRoot = cacheRoot
         self.fileManager = fileManager
+        self.mediaBaseURL = mediaBaseURL
         self.customItemsProvider = customItemsProvider
     }
 
@@ -186,7 +192,8 @@ public final class WallspaceCacheCatalogLoader {
             durationSeconds: record.durationSeconds,
             isPro: record.isPro ?? false,
             posterURL: posterURL(for: id),
-            previewURL: previewURL(for: id)
+            previewURL: previewURL(for: id),
+            masterURL: masterURL(for: id)
         )
     }
 
@@ -198,7 +205,8 @@ public final class WallspaceCacheCatalogLoader {
                 id: id,
                 title: "Motion \(id)",
                 posterURL: posterURL(for: id),
-                previewURL: url
+                previewURL: url,
+                masterURL: masterURL(for: id)
             )
         }
 
@@ -248,6 +256,21 @@ public final class WallspaceCacheCatalogLoader {
             cacheRoot.appendingPathComponent("videos/\(id).mp4")
         ]
         return candidates.first { fileManager.fileExists(atPath: $0.path) }
+    }
+
+    private func masterURL(for id: String) -> URL {
+        if let localMasterURL = localMasterURL(for: id) {
+            return localMasterURL
+        }
+
+        return mediaBaseURL
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("master.mp4")
+    }
+
+    private func localMasterURL(for id: String) -> URL? {
+        let candidate = cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4")
+        return fileManager.fileExists(atPath: candidate.path) ? candidate : nil
     }
 
     private func posterURL(for id: String) -> URL? {

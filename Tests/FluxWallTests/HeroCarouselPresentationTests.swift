@@ -19,7 +19,8 @@ final class HeroCarouselPresentationTests: XCTestCase {
 
         XCTAssertTrue(source.contains(".coordinateSpace(name: Self.scrollCoordinateSpaceName)"))
         XCTAssertTrue(source.contains("geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY"))
-        XCTAssertTrue(source.contains(".scaleEffect(x: 1, y: verticalScale, anchor: .top)"))
+        XCTAssertTrue(source.contains("let containerScale = overscroll > 0 ? 1 + (overscroll / 1200) : 1.0"))
+        XCTAssertTrue(source.contains(".scaleEffect(containerScale, anchor: .top)"))
         XCTAssertFalse(source.contains("geo.frame(in: .global).minY"))
     }
 

@@ -16,7 +16,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
     }
 
     public func prepareVideo(for item: WallspaceWallpaperItem) async throws -> URL {
-        guard let previewURL = item.previewURL else {
+        guard let previewURL = item.masterURL ?? item.previewURL else {
             throw WallspaceAPIError.missingPreviewURL
         }
 
@@ -28,7 +28,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
             return existingURL
         }
 
-        let destinationDirectory = cacheRoot.appendingPathComponent("videos/previewhd", isDirectory: true)
+        let destinationDirectory = cacheRoot.appendingPathComponent("Wallpapers", isDirectory: true)
         try fileManager.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
 
         let destinationURL = destinationDirectory
@@ -50,6 +50,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
 
     private func existingLocalVideoURL(for id: String) -> URL? {
         let candidates = [
+            cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
             cacheRoot.appendingPathComponent("videos/\(id).mp4")

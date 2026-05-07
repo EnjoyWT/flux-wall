@@ -2,10 +2,16 @@ import XCTest
 @testable import FluxWallCore
 
 final class RemoteWallpaperPreparationTests: XCTestCase {
+    func testPreparationPrefersMasterURLBeforePreviewURLInSource() throws {
+        let source = try String(contentsOf: remoteWallpaperPreparationSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("item.masterURL ?? item.previewURL"))
+    }
+
     func testReturnsExistingPreparedVideoWithoutDownloading() async throws {
         let cacheRoot = try makeCacheRoot()
         let preparedURL = cacheRoot
-            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("Wallpapers", isDirectory: true)
             .appendingPathComponent("111.mp4")
         try FileManager.default.createDirectory(at: preparedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("existing".utf8).write(to: preparedURL)
@@ -24,7 +30,7 @@ final class RemoteWallpaperPreparationTests: XCTestCase {
         XCTAssertTrue(session.downloadedURLs.isEmpty)
     }
 
-    func testDownloadsPreviewHDVideoIntoWallspaceCache() async throws {
+    func testDownloadsWallpaperVideoIntoWallpapersCache() async throws {
         let cacheRoot = try makeCacheRoot()
         let downloadFile = cacheRoot.appendingPathComponent("temp-download.mp4")
         try Data("remote-video".utf8).write(to: downloadFile)
@@ -41,6 +47,7 @@ final class RemoteWallpaperPreparationTests: XCTestCase {
 
         XCTAssertEqual(session.downloadedURLs.map(\.absoluteString), ["https://media.example.test/wallpaper/222/previewhd.mp4"])
         XCTAssertEqual(localURL.lastPathComponent, "222.mp4")
+        XCTAssertEqual(localURL.deletingLastPathComponent().lastPathComponent, "Wallpapers")
         XCTAssertTrue(FileManager.default.fileExists(atPath: localURL.path))
         XCTAssertEqual(try Data(contentsOf: localURL), Data("remote-video".utf8))
     }
@@ -53,6 +60,14 @@ final class RemoteWallpaperPreparationTests: XCTestCase {
             try? FileManager.default.removeItem(at: url)
         }
         return url
+    }
+
+    private func remoteWallpaperPreparationSourceURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/FluxWallCore/RemoteWallpaperPreparation.swift")
     }
 }
 

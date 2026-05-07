@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import FluxWallCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -1110,7 +1111,7 @@ private struct ThumbnailCard: View {
 
     var body: some View {
         Button(action: action) {
-            PosterImageView(url: item.posterURL)
+            VideoThumbnailView(item: item)
                 .frame(width: 140, height: 79)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
@@ -1125,6 +1126,87 @@ private struct ThumbnailCard: View {
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isSelected)
+    }
+}
+
+private struct VideoThumbnailView: View {
+    let item: WallspaceWallpaperItem
+
+    @State private var generatedImage: NSImage?
+
+    private static let imageCache = NSCache<NSURL, NSImage>()
+
+    var body: some View {
+        Group {
+            if let generatedImage {
+                Image(nsImage: generatedImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                PosterImageView(url: item.posterURL)
+            }
+        }
+        .task(id: item.previewURL?.absoluteString) {
+            await loadThumbnail()
+        }
+    }
+
+    @MainActor
+    private func loadThumbnail() async {
+        guard let url = item.previewURL else {
+            generatedImage = nil
+            return
+        }
+
+        if let cachedImage = Self.imageCache.object(forKey: url as NSURL) {
+            generatedImage = cachedImage
+            return
+        }
+
+        do {
+            let image = try await Self.generateThumbnail(for: url)
+            Self.imageCache.setObject(image, forKey: url as NSURL)
+            guard item.previewURL == url else {
+                return
+            }
+            generatedImage = image
+        } catch {
+            guard item.previewURL == url else {
+                return
+            }
+            generatedImage = nil
+        }
+    }
+
+    private static func generateThumbnail(for url: URL) async throws -> NSImage {
+        try await withCheckedThrowingContinuation { continuation in
+            let asset = AVURLAsset(url: url)
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.requestedTimeToleranceBefore = .zero
+            generator.requestedTimeToleranceAfter = .zero
+            generator.maximumSize = CGSize(width: 320, height: 180)
+
+            let time = NSValue(time: CMTime(seconds: 0, preferredTimescale: 600))
+            generator.generateCGImagesAsynchronously(forTimes: [time]) { _, imageRef, _, result, error in
+                switch result {
+                case .succeeded:
+                    if let imageRef {
+                        continuation.resume(returning: NSImage(cgImage: imageRef, size: .zero))
+                    } else {
+                        continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
+                    }
+                case .failed, .cancelled:
+                    continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
+                @unknown default:
+                    continuation.resume(throwing: error ?? VideoThumbnailError.missingFrame)
+                }
+            }
+        }
+    }
+
+    private enum VideoThumbnailError: Error {
+        case missingFrame
     }
 }
 

@@ -66,6 +66,13 @@ final class WallspaceRemoteCatalogLoaderTests: XCTestCase {
         XCTAssertEqual(item.previewURL?.absoluteString, "https://s4.wallspace.app/wallpaper/444/previewhd.mp4")
     }
 
+    func testLoaderBuildsMasterWallpaperURLInSource() throws {
+        let source = try String(contentsOf: wallspaceRemoteCatalogLoaderSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains(".appendingPathComponent(\"master.mp4\")"))
+        XCTAssertTrue(source.contains("masterURL: localMasterURL(for: id) ?? remoteMasterURL(for: id)"))
+    }
+
     func testReusesCachedHomeResponseUntilForcedRefresh() async throws {
         let service = CountingWallspaceHomePageService(responses: [
             WallspaceHomeResponse(
@@ -241,6 +248,14 @@ final class WallspaceRemoteCatalogLoaderTests: XCTestCase {
             "duration_seconds": duration,
             "is_pro": false
         ]
+    }
+
+    private func wallspaceRemoteCatalogLoaderSourceURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/FluxWallCore/WallspaceRemoteCatalog.swift")
     }
 
     private func writeAPICache(at cacheRoot: URL, home: [String: Any]) throws {

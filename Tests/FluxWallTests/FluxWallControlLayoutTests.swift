@@ -36,6 +36,12 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("Text(\"Back to Explore\")"))
     }
 
+    func testCarouselThumbnailCardUsesVideoThumbnailView() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("VideoThumbnailView(item: item)"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
