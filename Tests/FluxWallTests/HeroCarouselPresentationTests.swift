@@ -23,6 +23,15 @@ final class HeroCarouselPresentationTests: XCTestCase {
         XCTAssertFalse(source.contains("geo.frame(in: .global).minY"))
     }
 
+    func testHeroSlideUsesDedicatedOverlayContentContainer() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("HeroCarouselOverlayContent {"))
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)"))
+        XCTAssertTrue(source.contains(".padding(.horizontal, 60)"))
+        XCTAssertFalse(source.contains(".padding(.leading, 60)"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

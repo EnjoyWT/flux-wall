@@ -56,20 +56,86 @@ public enum WallspaceAPIError: LocalizedError {
     }
 }
 
-public final class WallspaceAPIService: WallspaceHomePageLoading, @unchecked Sendable {
+public final class WallspaceAPIService: WallspaceHomePageLoading, WallspaceCategoriesLoading, WallspaceWallpaperListingLoading, @unchecked Sendable {
     private let session: WallspaceHTTPSession
     private let configuration: WallspaceAPIConfiguration
+    private let cacheRoot: URL
+    private let fileManager: FileManager
 
     public init(
         session: WallspaceHTTPSession = URLSession.shared,
-        configuration: WallspaceAPIConfiguration = .live
+        configuration: WallspaceAPIConfiguration = .live,
+        cacheRoot: URL = WallspaceCacheCatalogLoader.defaultCacheRoot,
+        fileManager: FileManager = .default
     ) {
         self.session = session
         self.configuration = configuration
+        self.cacheRoot = cacheRoot
+        self.fileManager = fileManager
     }
 
     public func fetchHomePage() async throws -> WallspaceHomeResponse {
-        var request = URLRequest(url: configuration.apiBaseURL.appendingPathComponent("get-home-page"))
+        try await request(
+            path: "get-home-page",
+            queryItems: [],
+            responseType: WallspaceHomeResponse.self,
+            forceRefresh: false
+        )
+    }
+
+    public func fetchCategories(forceRefresh: Bool) async throws -> WallspaceCategoriesResponse {
+        try await request(
+            path: "get-categories",
+            queryItems: [],
+            responseType: WallspaceCategoriesResponse.self,
+            forceRefresh: forceRefresh
+        )
+    }
+
+    public func fetchWallpapers(mode: String, limit: Int, page: Int, type: String?, forceRefresh: Bool) async throws -> WallspaceWallpaperFeedResponse {
+        var queryItems = [
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "mode", value: mode),
+            URLQueryItem(name: "page", value: String(page))
+        ]
+        if let type {
+            queryItems.append(URLQueryItem(name: "type", value: type))
+        }
+
+        return try await request(
+            path: "get-wallpapers",
+            queryItems: queryItems,
+            responseType: WallspaceWallpaperFeedResponse.self,
+            forceRefresh: forceRefresh
+        )
+    }
+
+    public func fetchWallpapers(categoryID: Int, limit: Int, page: Int, sortBy: String, forceRefresh: Bool) async throws -> WallspaceWallpaperFeedResponse {
+        try await request(
+            path: "get-wallpapers-by-category",
+            queryItems: [
+                URLQueryItem(name: "category", value: String(categoryID)),
+                URLQueryItem(name: "limit", value: String(limit)),
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "sort_by", value: sortBy)
+            ],
+            responseType: WallspaceWallpaperFeedResponse.self,
+            forceRefresh: forceRefresh
+        )
+    }
+
+    private func request<Response: Decodable>(
+        path: String,
+        queryItems: [URLQueryItem],
+        responseType: Response.Type,
+        forceRefresh: Bool
+    ) async throws -> Response {
+        let url = configuredURL(path: path, queryItems: queryItems)
+        if !forceRefresh, let cachedData = try loadCachedData(for: url) {
+            return try JSONDecoder().decode(responseType, from: cachedData)
+        }
+
+        var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("Bearer \(configuration.anonKey)", forHTTPHeaderField: "Authorization")
         request.setValue(configuration.anonKey, forHTTPHeaderField: "apikey")
@@ -83,7 +149,54 @@ public final class WallspaceAPIService: WallspaceHomePageLoading, @unchecked Sen
             throw WallspaceAPIError.badStatusCode(httpResponse.statusCode)
         }
 
-        return try JSONDecoder().decode(WallspaceHomeResponse.self, from: data)
+        try persistCachedData(data, for: url)
+        return try JSONDecoder().decode(responseType, from: data)
+    }
+
+    private func configuredURL(path: String, queryItems: [URLQueryItem]) -> URL {
+        var components = URLComponents(url: configuration.apiBaseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !queryItems.isEmpty {
+            components.queryItems = queryItems
+        }
+        return components.url!
+    }
+
+    private func loadCachedData(for url: URL) throws -> Data? {
+        let cacheURL = cacheFileURL
+        guard fileManager.fileExists(atPath: cacheURL.path) else {
+            return nil
+        }
+        let data = try Data(contentsOf: cacheURL)
+        guard let cache = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let entry = cache["GET_\(url.absoluteString)"] as? [String: Any],
+              let encodedData = entry["data"] as? String,
+              let decodedData = Data(base64Encoded: encodedData)
+        else {
+            return nil
+        }
+        return decodedData
+    }
+
+    private func persistCachedData(_ data: Data, for url: URL) throws {
+        try fileManager.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+        let cacheURL = cacheFileURL
+        let existing: [String: Any]
+        if fileManager.fileExists(atPath: cacheURL.path),
+           let existingData = try? Data(contentsOf: cacheURL),
+           let json = try? JSONSerialization.jsonObject(with: existingData) as? [String: Any] {
+            existing = json
+        } else {
+            existing = [:]
+        }
+
+        var updated = existing
+        updated["GET_\(url.absoluteString)"] = ["data": data.base64EncodedString()]
+        let serialized = try JSONSerialization.data(withJSONObject: updated, options: [.prettyPrinted, .sortedKeys])
+        try serialized.write(to: cacheURL, options: .atomic)
+    }
+
+    private var cacheFileURL: URL {
+        cacheRoot.appendingPathComponent("api_cache.json")
     }
 }
 

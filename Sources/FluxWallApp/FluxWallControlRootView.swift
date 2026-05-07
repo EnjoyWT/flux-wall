@@ -31,6 +31,13 @@ final class WallpaperCatalogStore: ObservableObject {
         self.remoteLoader = remoteLoader
         self.cacheInspector = cacheInspector
         self.wallpaperPreparationService = wallpaperPreparationService
+    }
+
+    func loadIfNeeded() {
+        guard catalog == nil else {
+            return
+        }
+
         reload()
     }
 
@@ -101,9 +108,105 @@ final class WallpaperCatalogStore: ObservableObject {
     }
 }
 
+@MainActor
+final class ExplorePageStore: ObservableObject {
+    @Published private(set) var page: WallspaceExplorePage?
+    @Published private(set) var selectedCategory: WallspaceCategory?
+    @Published private(set) var selectedCategorySection: WallspaceWallpaperSection?
+    @Published private(set) var isLoading = false
+    @Published private(set) var isCategoryLoading = false
+    @Published private(set) var loadError: String?
+
+    private let service: any WallspaceExplorePageLoading
+    private var loadTask: Task<Void, Never>?
+    private var categoryTask: Task<Void, Never>?
+
+    init(service: any WallspaceExplorePageLoading = WallspaceExplorePageService()) {
+        self.service = service
+    }
+
+    func loadIfNeeded() {
+        guard page == nil else {
+            return
+        }
+
+        reload()
+    }
+
+    func reload(force: Bool = false) {
+        guard loadTask == nil else {
+            return
+        }
+
+        loadTask = Task {
+            isLoading = true
+            defer {
+                isLoading = false
+                loadTask = nil
+            }
+
+            do {
+                page = try await service.load(forceRefresh: force)
+                loadError = nil
+            } catch {
+                if page == nil {
+                    loadError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func retry(force: Bool = false) {
+        if selectedCategory == nil {
+            reload(force: force)
+        } else {
+            reloadSelectedCategory(force: force)
+        }
+    }
+
+    func selectCategory(_ category: WallspaceCategory?) {
+        selectedCategory = category
+        selectedCategorySection = nil
+        loadError = nil
+
+        guard category != nil else {
+            return
+        }
+
+        reloadSelectedCategory(force: false)
+    }
+
+    private func reloadSelectedCategory(force: Bool) {
+        guard let category = selectedCategory else {
+            return
+        }
+        guard categoryTask == nil else {
+            return
+        }
+
+        categoryTask = Task {
+            isCategoryLoading = true
+            defer {
+                isCategoryLoading = false
+                categoryTask = nil
+            }
+
+            do {
+                let section = try await service.loadCategory(id: category.id, name: category.name, forceRefresh: force)
+                if selectedCategory?.id == category.id {
+                    selectedCategorySection = section
+                }
+            } catch {
+                loadError = error.localizedDescription
+            }
+        }
+    }
+}
+
 struct FluxWallControlRootView: View {
     @ObservedObject var runtime: FluxWallRuntime
     @ObservedObject var catalogStore: WallpaperCatalogStore
+    @ObservedObject var exploreStore: ExplorePageStore
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
 
     let onRuntimeAction: () -> Void
@@ -140,27 +243,49 @@ struct FluxWallControlRootView: View {
         }
         .foregroundStyle(.white)
         .frame(minWidth: FluxWallVisualDesign.minimumWindowSize.width, minHeight: FluxWallVisualDesign.minimumWindowSize.height)
+        .onAppear {
+            catalogStore.loadIfNeeded()
+        }
+        .onChange(of: section) { _, newSection in
+            if newSection == .explore {
+                exploreStore.loadIfNeeded()
+            }
+        }
     }
 
     private var topNavigationBar: some View {
         HStack(spacing: 32) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: "sparkles.rectangle.stack.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.14, green: 0.76, blue: 0.84),
+                                        Color(red: 0.10, green: 0.43, blue: 0.97)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                     }
 
-                Text("Flux Wall")
-                    .font(.system(size: 16, weight: .bold))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Flux Wall")
+                        .font(.system(size: 16, weight: .bold))
+                    Text("Desktop Motion")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
             }
             .padding(.trailing, 10)
 
             HStack(spacing: 4) {
-                ForEach(FluxWallBrowserSection.allCases) { item in
+                ForEach(FluxWallBrowserSection.topNavigationItems) { item in
                     TopNavigationButton(
                         item: item,
                         isSelected: section == item,
@@ -175,19 +300,41 @@ struct FluxWallControlRootView: View {
 
             Spacer()
 
-            // Status Info
-            HStack(spacing: 20) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(runtime.selectedVideoTitle)
-                        .font(.system(size: 10, weight: .semibold))
-                    Text(runtime.playbackState.label)
-                        .font(.system(size: 8))
-                        .foregroundStyle(.white.opacity(0.5))
-                }
+            HStack(spacing: 10) {
+//                ToolbarIconButton(systemName: "square.grid.2x2", active: section == .library) {
+//                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+//                        section = .library
+//                    }
+//                }
+//
+//                ToolbarIconButton(systemName: "magnifyingglass") {}
+//
+//                Button(action: {}) {
+//                    Text("PRO")
+//                        .font(.system(size: 11, weight: .bold))
+//                        .padding(.horizontal, 11)
+//                        .frame(height: 32)
+//                        .background(
+//                            Capsule(style: .continuous)
+//                                .fill(Color(red: 0.94, green: 0.78, blue: 0.29).opacity(0.16))
+//                        )
+//                        .overlay {
+//                            Capsule(style: .continuous)
+//                                .stroke(Color(red: 0.94, green: 0.78, blue: 0.29).opacity(0.45), lineWidth: 1)
+//                        }
+//                }
+//                .buttonStyle(.plain)
+//                .foregroundStyle(Color(red: 0.98, green: 0.88, blue: 0.56))
+//
+//                ToolbarIconButton(systemName: "plus") {
+//                    presentImportPanel()
+//                }
 
-                Image(systemName: "person.circle.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(.white.opacity(0.8))
+                ToolbarIconButton(systemName: "gearshape", active: section == .settings) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        section = .settings
+                    }
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -207,6 +354,20 @@ struct FluxWallControlRootView: View {
                 favoritesStore: favoritesStore,
                 openDetail: { detailItem = $0 }
             )
+        case .explore:
+            ExploreWallpaperView(
+                page: exploreStore.page,
+                selectedCategory: exploreStore.selectedCategory,
+                selectedCategorySection: exploreStore.selectedCategorySection,
+                isLoading: exploreStore.isLoading,
+                isCategoryLoading: exploreStore.isCategoryLoading,
+                loadError: exploreStore.loadError,
+                retry: { exploreStore.retry(force: true) },
+                selectCategory: { exploreStore.selectCategory($0) },
+                favoritesStore: favoritesStore,
+                openDetail: { detailItem = $0 }
+            )
+            .padding(.top, 60)
         case .library:
             LibraryWallpaperView(
                 catalog: catalogStore.catalog,
@@ -221,6 +382,16 @@ struct FluxWallControlRootView: View {
                 onRuntimeAction: onRuntimeAction
             )
             .padding(.top, 60)
+        }
+    }
+
+    private func presentImportPanel() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.movie, .video, .quickTimeMovie, .mpeg4Movie]
+        if panel.runModal() == .OK, let url = panel.url {
+            catalogStore.importVideo(from: url)
         }
     }
 }
@@ -250,22 +421,29 @@ enum HeroCarouselPresentation {
 
 private enum FluxWallBrowserSection: String, CaseIterable, Identifiable {
     case home
+    case explore
     case library
     case settings
 
     var id: String { rawValue }
 
+    static var topNavigationItems: [Self] {
+        [.home, .explore, .library]
+    }
+
     var title: String {
         switch self {
-        case .home: "首页"
-        case .library: "收藏夹"
-        case .settings: "设置"
+        case .home: "Home"
+        case .explore: "Explore"
+        case .library: "Library"
+        case .settings: "Settings"
         }
     }
 
     var symbol: String {
         switch self {
         case .home: "play.rectangle.on.rectangle.fill"
+        case .explore: "square.stack.3d.forward.dottedline"
         case .library: "heart.rectangle.fill"
         case .settings: "slider.horizontal.3"
         }
@@ -375,6 +553,33 @@ private struct TopNavigationButton: View {
     }
 }
 
+private struct ToolbarIconButton: View {
+    let systemName: String
+    var active = false
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: 32, height: 32)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(.white.opacity(active ? 0.16 : (isHovered ? 0.10 : 0.06)))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(.white.opacity(active ? 0.14 : 0.08), lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(active ? .white : .white.opacity(0.82))
+        .onHover { isHovered = $0 }
+    }
+}
+
 private struct HomeWallpaperView: View {
     private static let scrollCoordinateSpaceName = "home-wallpaper-scroll"
 
@@ -393,7 +598,7 @@ private struct HomeWallpaperView: View {
                 if isLoading && catalog == nil {
                     loadingState
                 } else if let loadError, catalog == nil {
-                    HomeErrorState(message: loadError, retry: retry)
+                    CatalogErrorState(title: "Failed to load Home", message: loadError, retry: retry)
                 } else {
                     ScrollView {
                         VStack(spacing: 0) {
@@ -428,14 +633,14 @@ private struct HomeWallpaperView: View {
                             VStack(spacing: 48) {
                                 if let catalog {
                                     WallpaperSectionRow(
-                                        section: catalog.trending,
+                                        section: catalog.editorsPick,
                                         favoritesStore: favoritesStore,
                                         openDetail: openDetail
                                     )
                                     .padding(.top, 48)
 
                                     WallpaperSectionRow(
-                                        section: catalog.editorsPick,
+                                        section: catalog.trending,
                                         favoritesStore: favoritesStore,
                                         openDetail: openDetail
                                     )
@@ -479,7 +684,8 @@ private struct HomeWallpaperView: View {
     }
 }
 
-private struct HomeErrorState: View {
+private struct CatalogErrorState: View {
+    let title: String
     let message: String
     let retry: () -> Void
 
@@ -490,7 +696,7 @@ private struct HomeErrorState: View {
                 .foregroundStyle(.white.opacity(0.75))
 
             VStack(spacing: 6) {
-                Text("Failed to load Home")
+                Text(title)
                     .font(.system(size: 20, weight: .bold))
                 Text(message)
                     .font(.system(size: 13, weight: .medium))
@@ -560,43 +766,81 @@ private struct HeroCarouselSlide: View {
                 shouldUsePreview: shouldUsePreview,
                 isPlaying: isSelected
             )
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .layoutPriority(-1)
+            .clipped()
 
             LinearGradient(
-                colors: [.black.opacity(0.4), .clear],
+                colors: [
+                    .black.opacity(0.86),
+                    .black.opacity(0.36),
+                    .clear
+                ],
                 startPoint: .bottom,
-                endPoint: .center
+                endPoint: .top
             )
 
-            HStack(spacing: 12) {
-                Button(action: openDetail) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "play.fill")
-                        Text("查看详情")
+            HeroCarouselOverlayContent {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("FEATURED")
+                            .font(.system(size: 11, weight: .black))
+                            .tracking(1.4)
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                            .background(.white.opacity(0.14), in: Capsule(style: .continuous))
+
+                        Text(item.title)
+                            .font(.system(size: 46, weight: .black))
+                            .lineLimit(2)
+                            .frame(maxWidth: 620, alignment: .leading)
+
+                        if let creator = item.creator, !creator.isEmpty {
+                            Text("By \(creator)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.72))
+                        }
+
+                        MetadataLine(item: item)
                     }
-                    .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 20)
-                    .frame(height: 38)
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(.white.opacity(0.4), lineWidth: 1)
+
+                    HStack(spacing: 12) {
+                        Button(action: openDetail) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "play.fill")
+                                Text("View Wallpaper")
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .padding(.horizontal, 20)
+                            .frame(height: 38)
+                            .background(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.black)
+
+                        IconButton(
+                            systemName: isFavorite ? "heart.fill" : "heart",
+                            active: isFavorite,
+                            action: toggleFavorite
+                        )
+                        .foregroundStyle(.white)
+                        .background(.ultraThinMaterial, in: Circle())
                     }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-
-                IconButton(
-                    systemName: isFavorite ? "heart.fill" : "heart",
-                    active: isFavorite,
-                    action: toggleFavorite
-                )
-                .foregroundStyle(.white)
-                .background(.ultraThinMaterial, in: Circle())
             }
-            .padding(.leading, 60)
-            .padding(.bottom, 130)
         }
+    }
+}
+
+private struct HeroCarouselOverlayContent<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(.horizontal, 60)
+            .padding(.bottom, 130)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
 
@@ -652,37 +896,228 @@ private struct ThumbnailCard: View {
     }
 }
 
-private struct CategorySection: View {
-    let categories = ["Nature", "Abstract", "Urban", "Space", "Minimal", "Anime", "Scenery"]
+private struct ExploreWallpaperView: View {
+    let page: WallspaceExplorePage?
+    let selectedCategory: WallspaceCategory?
+    let selectedCategorySection: WallspaceWallpaperSection?
+    let isLoading: Bool
+    let isCategoryLoading: Bool
+    let loadError: String?
+    let retry: () -> Void
+    let selectCategory: (WallspaceCategory?) -> Void
+    @ObservedObject var favoritesStore: FavoriteWallpaperStore
+    let openDetail: (WallspaceWallpaperItem) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        Group {
+            if isLoading && page == nil {
+                ProgressView()
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let loadError, page == nil {
+                CatalogErrorState(title: "Failed to load Explore", message: loadError, retry: retry)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 36) {
+                        ExploreHeader(selectedCategory: selectedCategory)
+                        ExploreCategoryStrip(
+                            categories: page?.categories ?? [],
+                            selectedCategory: selectedCategory,
+                            selectCategory: selectCategory
+                        )
+
+                        if let selectedCategory {
+                            if isCategoryLoading && selectedCategorySection == nil {
+                                ProgressView()
+                                    .controlSize(.large)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, 16)
+                            } else if let selectedCategorySection {
+                                WallpaperSectionRow(
+                                    section: selectedCategorySection,
+                                    favoritesStore: favoritesStore,
+                                    openDetail: openDetail
+                                )
+                            } else if let loadError {
+                                CatalogErrorState(
+                                    title: "Failed to load \(selectedCategory.name)",
+                                    message: loadError,
+                                    retry: retry
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                        } else if let page {
+                            WallpaperSectionRow(
+                                section: page.latest,
+                                favoritesStore: favoritesStore,
+                                openDetail: openDetail
+                            )
+
+                            WallpaperSectionRow(
+                                section: page.popular,
+                                favoritesStore: favoritesStore,
+                                openDetail: openDetail
+                            )
+
+                            WallpaperSectionRow(
+                                section: page.discover,
+                                favoritesStore: favoritesStore,
+                                openDetail: openDetail
+                            )
+                        }
+                    }
+                    .padding(.bottom, 100)
+                }
+            }
+        }
+    }
+}
+
+private struct ExploreHeader: View {
+    let selectedCategory: WallspaceCategory?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(selectedCategory?.name ?? "Explore")
+                .font(.system(size: 34, weight: .black))
+            Text(selectedCategory == nil ? "Browse categories, new releases, and the most downloaded wallpapers." : "Latest wallpapers in this category.")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white.opacity(0.58))
+        }
+        .padding(.horizontal, 60)
+        .padding(.top, 18)
+    }
+}
+
+private struct ExploreCategoryStrip: View {
+    let categories: [WallspaceCategory]
+    let selectedCategory: WallspaceCategory?
+    let selectCategory: (WallspaceCategory?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Categories")
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: 22, weight: .bold))
                 .padding(.horizontal, 60)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 20) {
-                    ForEach(categories, id: \.self) { category in
-                        Button(action: {}) {
-                            Text(category)
-                                .font(.system(size: 16, weight: .semibold))
-                                .frame(width: 160, height: 90)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(.white.opacity(0.05))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .stroke(.white.opacity(0.1), lineWidth: 1)
-                                        }
-                                }
-                        }
-                        .buttonStyle(.plain)
+                HStack(spacing: 18) {
+                    ExploreCategoryAllCard(
+                        isSelected: selectedCategory == nil,
+                        action: { selectCategory(nil) }
+                    )
+
+                    ForEach(categories) { category in
+                        ExploreCategoryCard(
+                            category: category,
+                            isSelected: selectedCategory?.id == category.id,
+                            action: { selectCategory(category) }
+                        )
                     }
                 }
                 .padding(.horizontal, 60)
             }
         }
+    }
+}
+
+private struct ExploreCategoryAllCard: View {
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("All")
+                    .font(.system(size: 20, weight: .black))
+                Text("Default explore feed")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.62))
+            }
+            .frame(width: 200, height: 112, alignment: .leading)
+            .padding(.horizontal, 18)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.12, green: 0.19, blue: 0.28),
+                                Color(red: 0.07, green: 0.10, blue: 0.14)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(.white.opacity(isSelected ? 0.35 : 0.10), lineWidth: isSelected ? 1.5 : 1)
+                    }
+            }
+            .scaleEffect(isSelected || isHovered ? 1.02 : 1)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isHovered)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isSelected)
+    }
+}
+
+private struct ExploreCategoryCard: View {
+    let category: WallspaceCategory
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                PosterImageView(url: categoryPosterURL)
+                    .frame(width: 200, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(.black.opacity(isSelected ? 0.12 : (isHovered ? 0.20 : 0.34)))
+                    }
+
+                LinearGradient(
+                    colors: [.black.opacity(0.8), .clear],
+                    startPoint: .bottom,
+                    endPoint: .top
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category.name)
+                        .font(.system(size: 18, weight: .black))
+                    Text("Open category")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                }
+                .padding(16)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(.white.opacity(isSelected ? 0.36 : 0.10), lineWidth: isSelected ? 1.5 : 1)
+            }
+            .scaleEffect(isSelected || isHovered ? 1.02 : 1)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isHovered)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isSelected)
+    }
+
+    private var categoryPosterURL: URL? {
+        guard let wallpaperKey = category.wallpaperKey else {
+            return nil
+        }
+
+        return WallspaceAPIConfiguration.live.mediaBaseURL
+            .appendingPathComponent(String(wallpaperKey), isDirectory: true)
+            .appendingPathComponent("poster.webp")
     }
 }
 
@@ -1302,6 +1737,7 @@ private struct PreviewOrPosterView: View {
     var body: some View {
         if shouldUsePreview, let url = item.previewURL {
             FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
                     Color.black.opacity(0.08)
                 }

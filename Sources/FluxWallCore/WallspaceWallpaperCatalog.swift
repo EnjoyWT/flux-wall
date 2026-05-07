@@ -6,6 +6,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
     public let creator: String?
     public let downloads: Int
     public let likes: Int
+    public let categoryID: Int?
     public let resolutionWidth: Int?
     public let resolutionHeight: Int?
     public let fileSize: Int?
@@ -20,6 +21,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         creator: String? = nil,
         downloads: Int = 0,
         likes: Int = 0,
+        categoryID: Int? = nil,
         resolutionWidth: Int? = nil,
         resolutionHeight: Int? = nil,
         fileSize: Int? = nil,
@@ -33,6 +35,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
         self.creator = creator
         self.downloads = downloads
         self.likes = likes
+        self.categoryID = categoryID
         self.resolutionWidth = resolutionWidth
         self.resolutionHeight = resolutionHeight
         self.fileSize = fileSize
@@ -176,6 +179,7 @@ public final class WallspaceCacheCatalogLoader {
             creator: record.creator,
             downloads: record.downloads ?? 0,
             likes: record.likes ?? 0,
+            categoryID: record.categoryID,
             resolutionWidth: record.resolutionWidth,
             resolutionHeight: record.resolutionHeight,
             fileSize: record.fileSize,
@@ -317,17 +321,21 @@ public struct WallspaceSectionResponse: Codable, Sendable {
     }
 }
 
-public struct WallspaceWallpaperRecord: Codable, Sendable {
+public struct WallspaceWallpaperRecord: Codable, Equatable, Sendable {
     public let key: Int64
     public let title: String
     public let downloads: Int?
     public let creator: String?
     public let likes: Int?
+    public let categoryID: Int?
+    public let isMonochrome: Bool?
     public let resolutionWidth: Int?
     public let resolutionHeight: Int?
     public let fileSize: Int?
     public let durationSeconds: Int?
     public let isPro: Bool?
+    public let forLockscreen: Bool?
+    public let createdAt: String?
 
     public init(
         key: Int64,
@@ -335,22 +343,30 @@ public struct WallspaceWallpaperRecord: Codable, Sendable {
         downloads: Int?,
         creator: String?,
         likes: Int?,
+        categoryID: Int? = nil,
+        isMonochrome: Bool? = nil,
         resolutionWidth: Int?,
         resolutionHeight: Int?,
         fileSize: Int?,
         durationSeconds: Int?,
-        isPro: Bool?
+        isPro: Bool?,
+        forLockscreen: Bool? = nil,
+        createdAt: String? = nil
     ) {
         self.key = key
         self.title = title
         self.downloads = downloads
         self.creator = creator
         self.likes = likes
+        self.categoryID = categoryID
+        self.isMonochrome = isMonochrome
         self.resolutionWidth = resolutionWidth
         self.resolutionHeight = resolutionHeight
         self.fileSize = fileSize
         self.durationSeconds = durationSeconds
         self.isPro = isPro
+        self.forLockscreen = forLockscreen
+        self.createdAt = createdAt
     }
 
     enum CodingKeys: String, CodingKey {
@@ -359,10 +375,14 @@ public struct WallspaceWallpaperRecord: Codable, Sendable {
         case downloads
         case creator
         case likes
+        case categoryID = "category_id"
+        case isMonochrome = "is_monochrome"
         case resolutionWidth = "resolution_width"
         case resolutionHeight = "resolution_height"
         case fileSize = "file_size"
         case durationSeconds = "duration_seconds"
         case isPro = "is_pro"
+        case forLockscreen = "for_lockscreen"
+        case createdAt = "created_at"
     }
 }

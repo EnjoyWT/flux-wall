@@ -5,10 +5,12 @@ import SwiftUI
 @MainActor
 final class FluxWallControlWindowController: NSWindowController {
     private let catalogStore: WallpaperCatalogStore
+    private let exploreStore: ExplorePageStore
     private let favoritesStore: FavoriteWallpaperStore
 
     init(runtime: FluxWallRuntime, onRuntimeAction: @escaping () -> Void) {
         catalogStore = WallpaperCatalogStore()
+        exploreStore = ExplorePageStore()
         favoritesStore = FavoriteWallpaperStore()
 
         let window = NSWindow(
@@ -30,6 +32,7 @@ final class FluxWallControlWindowController: NSWindowController {
             rootView: FluxWallControlRootView(
                 runtime: runtime,
                 catalogStore: catalogStore,
+                exploreStore: exploreStore,
                 favoritesStore: favoritesStore,
                 onRuntimeAction: onRuntimeAction
             )
@@ -46,6 +49,6 @@ final class FluxWallControlWindowController: NSWindowController {
     }
 
     func refresh() {
-        catalogStore.reload()
+        catalogStore.loadIfNeeded()
     }
 }
