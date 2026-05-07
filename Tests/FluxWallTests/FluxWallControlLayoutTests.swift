@@ -73,6 +73,22 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("Spacer()\n                            .frame(height: 100)"))
     }
 
+    func testDetailActionStatesCoverRemoveDownloadProgressAndCancel() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("runtime.currentWallpaperItemID == item.id"))
+        XCTAssertTrue(source.contains("Text(\"Remove Wallpaper\")"))
+        XCTAssertTrue(source.contains("Text(\"Downloading \\(Int(progress * 100))%\")"))
+        XCTAssertTrue(source.contains("Text(\"Cancel Download\")"))
+    }
+
+    func testPosterFallbackFillsDetailViewportWhilePreviewHDIsUnavailable() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("PosterImageView(url: item.resolvedPosterURL())"))
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity)"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

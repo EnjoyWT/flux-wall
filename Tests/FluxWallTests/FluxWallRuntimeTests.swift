@@ -217,6 +217,61 @@ final class FluxWallRuntimeTests: XCTestCase {
         XCTAssertEqual(engine.resumeCount, 0)
     }
 
+    func testCurrentWallpaperItemIDUsesWallpapersDirectoryNaming() throws {
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let wallpaperURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("Wallpapers/444.mp4")
+        try FileManager.default.createDirectory(at: wallpaperURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: wallpaperURL)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: wallpaperURL.deletingLastPathComponent().deletingLastPathComponent())
+        }
+
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: FakeWallpaperController(),
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+        runtime.selectVideo(wallpaperURL)
+
+        XCTAssertEqual(runtime.currentWallpaperItemID, "444")
+    }
+
+    func testRemoveWallpaperClearsSelectionAndStopsEngine() throws {
+        let directory = try makeVideoDirectory(names: ["clip.mp4"])
+        let wallpaperURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("Wallpapers/555.mp4")
+        try FileManager.default.createDirectory(at: wallpaperURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: wallpaperURL)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: wallpaperURL.deletingLastPathComponent().deletingLastPathComponent())
+        }
+
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+        runtime.selectVideo(wallpaperURL)
+        runtime.removeWallpaper()
+
+        XCTAssertNil(runtime.selectedVideo)
+        XCTAssertNil(runtime.currentWallpaperItemID)
+        XCTAssertEqual(engine.stopCount, 1)
+        XCTAssertEqual(runtime.playbackState, .idle)
+    }
+
     private func makeVideoDirectory(names: [String]) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

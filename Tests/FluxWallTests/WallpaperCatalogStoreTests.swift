@@ -67,6 +67,71 @@ final class WallpaperCatalogStoreTests: XCTestCase {
         XCTAssertEqual(posterIDs, ["hero-1", "hero-2"])
     }
 
+    func testStartApplyingWallpaperTracksDownloadProgressAndSelectsPreparedVideo() async throws {
+        let preparedURL = try makePreparedWallpaperURL(id: "hero-1")
+        let preparation = ControllableWallpaperPreparationService(resultURL: preparedURL)
+        let store = WallpaperCatalogStore(
+            remoteLoader: CountingCatalogLoader(catalogs: [sampleCatalog()]),
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] }),
+            mediaPrefetcher: RecordingMediaPrefetcher(),
+            wallpaperPreparationService: preparation
+        )
+        let runtime = FluxWallRuntime(
+            videoDirectory: FileManager.default.temporaryDirectory,
+            wallpaperController: StoreFakeWallpaperController(),
+            loginItemService: StoreFakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: StoreFakePowerStateMonitor()
+        )
+        let item = WallspaceWallpaperItem(id: "hero-1", title: "Hero One", masterURL: URL(string: "https://media.example.test/wallpaper/hero-1/master.mp4"))
+
+        store.startApplyingWallpaper(item: item, runtime: runtime, onRuntimeAction: {})
+        await preparation.pushProgress(0.42)
+        try await waitUntil {
+            store.isDownloadingWallpaper(item.id) &&
+            ((store.wallpaperDownloadProgress[item.id] ?? 0) >= 0.42)
+        }
+
+        XCTAssertEqual(try XCTUnwrap(store.wallpaperDownloadProgress[item.id]), 0.42, accuracy: 0.001)
+
+        await preparation.finish()
+        try await waitUntil { runtime.selectedVideo == preparedURL }
+
+        XCTAssertEqual(runtime.selectedVideo, preparedURL)
+        XCTAssertFalse(store.applyingWallpaperIDs.contains(item.id))
+    }
+
+    func testCancelWallpaperDownloadClearsActiveTransfer() async throws {
+        let preparedURL = try makePreparedWallpaperURL(id: "hero-2")
+        let preparation = ControllableWallpaperPreparationService(resultURL: preparedURL)
+        let store = WallpaperCatalogStore(
+            remoteLoader: CountingCatalogLoader(catalogs: [sampleCatalog()]),
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: try makeCacheRoot(), customItemsProvider: { [] }),
+            mediaPrefetcher: RecordingMediaPrefetcher(),
+            wallpaperPreparationService: preparation
+        )
+        let runtime = FluxWallRuntime(
+            videoDirectory: FileManager.default.temporaryDirectory,
+            wallpaperController: StoreFakeWallpaperController(),
+            loginItemService: StoreFakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            powerMonitor: StoreFakePowerStateMonitor()
+        )
+        let item = WallspaceWallpaperItem(id: "hero-2", title: "Hero Two", masterURL: URL(string: "https://media.example.test/wallpaper/hero-2/master.mp4"))
+
+        store.startApplyingWallpaper(item: item, runtime: runtime, onRuntimeAction: {})
+        try await waitUntil { store.applyingWallpaperIDs.contains(item.id) }
+
+        store.cancelWallpaperDownload(for: item.id)
+        await preparation.cancel()
+        try await waitUntil { !store.applyingWallpaperIDs.contains(item.id) }
+
+        XCTAssertNil(runtime.selectedVideo)
+        XCTAssertNil(store.lastApplyError)
+        XCTAssertNil(store.wallpaperDownloadProgress[item.id])
+        XCTAssertFalse(store.isDownloadingWallpaper(item.id))
+    }
+
     private func waitUntilLoaded(_ store: WallpaperCatalogStore, file: StaticString = #filePath, line: UInt = #line) async throws {
         for _ in 0 ..< 20 {
             if store.catalog != nil {
@@ -87,6 +152,22 @@ final class WallpaperCatalogStoreTests: XCTestCase {
         }
 
         XCTFail("Store failed to reach hero id \(heroID)", file: file, line: line)
+    }
+
+    private func waitUntil(
+        timeoutMS: UInt64 = 500,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        condition: @escaping @MainActor () -> Bool
+    ) async throws {
+        let iterations = Int(timeoutMS / 10)
+        for _ in 0 ..< iterations {
+            if condition() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("Condition not met within timeout", file: file, line: line)
     }
 
     private func sampleCatalog() -> WallspaceWallpaperCatalog {
@@ -118,6 +199,18 @@ final class WallpaperCatalogStoreTests: XCTestCase {
         }
         return url
     }
+
+    private func makePreparedWallpaperURL(id: String) throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = root.appendingPathComponent("Wallpapers/\(id).mp4")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("prepared".utf8).write(to: url)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: root)
+        }
+        return url
+    }
 }
 
 private actor RecordingMediaPrefetcher: WallspaceMediaPrefetching {
@@ -138,6 +231,87 @@ private actor RecordingMediaPrefetcher: WallspaceMediaPrefetching {
     func recordedPosterIDs() -> [String] {
         posterIDs
     }
+}
+
+private actor ControllableWallpaperPreparationService: WallpaperPreparing {
+    private enum State {
+        case waiting
+        case finished
+        case cancelled
+    }
+
+    private let resultURL: URL
+    private var progressHandler: (@Sendable (Double) -> Void)?
+    private var state: State = .waiting
+    private var continuation: CheckedContinuation<URL, Error>?
+
+    init(resultURL: URL) {
+        self.resultURL = resultURL
+    }
+
+    func prepareVideo(
+        for item: WallspaceWallpaperItem,
+        onProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> URL {
+        self.progressHandler = onProgress
+        if case .finished = state {
+            onProgress?(1)
+            return resultURL
+        }
+        if case .cancelled = state {
+            throw CancellationError()
+        }
+
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func pushProgress(_ value: Double) {
+        progressHandler?(value)
+    }
+
+    func finish() {
+        state = .finished
+        progressHandler?(1)
+        continuation?.resume(returning: resultURL)
+        continuation = nil
+    }
+
+    func cancel() {
+        state = .cancelled
+        continuation?.resume(throwing: CancellationError())
+        continuation = nil
+    }
+}
+
+@MainActor
+private final class StoreFakeWallpaperController: WallpaperControlling {
+    func start(videoURL: URL) {}
+    func setVideo(_ videoURL: URL) {}
+    func setPlaybackRate(_ rate: Float) {}
+    func pause() {}
+    func resume() {}
+    func reloadScreens() {}
+    func stop() {}
+}
+
+private final class StoreFakeLoginItemService: LoginItemServicing {
+    var status: LoginItemStatus
+
+    init(status: LoginItemStatus) {
+        self.status = status
+    }
+
+    func setEnabled(_ enabled: Bool) throws {
+        status = enabled ? .enabled : .disabled
+    }
+}
+
+@MainActor
+private final class StoreFakePowerStateMonitor: PowerStateMonitoring {
+    var currentState: PowerState = PowerState(isLowPowerModeEnabled: false, batteryLevel: nil)
+    var onChange: ((PowerState) -> Void)?
 }
 
 @MainActor

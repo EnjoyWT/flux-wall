@@ -94,6 +94,11 @@ private actor StubHTTPSession: WallspaceHTTPSession {
         )
     }
 
+    func download(from url: URL, progress: (@Sendable (Double) -> Void)?) async throws -> (URL, URLResponse) {
+        progress?(1)
+        return try await download(from: url)
+    }
+
     func recordedDownloadedURLs() -> [String] {
         downloadedURLs
     }

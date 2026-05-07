@@ -3,12 +3,122 @@ import Foundation
 public protocol WallspaceHTTPSession: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
     func download(from url: URL) async throws -> (URL, URLResponse)
+    func download(from url: URL, progress: (@Sendable (Double) -> Void)?) async throws -> (URL, URLResponse)
 }
 
 extension URLSession: WallspaceHTTPSession {}
 extension URLSession {
     public func download(from url: URL) async throws -> (URL, URLResponse) {
         try await download(from: url, delegate: nil)
+    }
+
+    public func download(from url: URL, progress: (@Sendable (Double) -> Void)?) async throws -> (URL, URLResponse) {
+        guard let progress else {
+            return try await download(from: url)
+        }
+        return try await ProgressiveWallspaceDownload.perform(url: url, progress: progress)
+    }
+}
+
+private enum ProgressiveWallspaceDownload {
+    static func perform(
+        url: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (URL, URLResponse) {
+        let box = BridgeBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let bridge = DownloadBridge(progress: progress, continuation: continuation)
+                box.bridge = bridge
+                bridge.start(url: url)
+            }
+        } onCancel: {
+            box.bridge?.cancel()
+        }
+    }
+
+    private final class BridgeBox: @unchecked Sendable {
+        var bridge: DownloadBridge?
+    }
+
+    private final class DownloadBridge: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+        private let progress: @Sendable (Double) -> Void
+        private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
+        private var session: URLSession?
+        private var task: URLSessionDownloadTask?
+
+        init(
+            progress: @escaping @Sendable (Double) -> Void,
+            continuation: CheckedContinuation<(URL, URLResponse), Error>
+        ) {
+            self.progress = progress
+            self.continuation = continuation
+        }
+
+        func start(url: URL) {
+            let configuration = URLSessionConfiguration.ephemeral
+            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+            self.session = session
+            let task = session.downloadTask(with: url)
+            self.task = task
+            task.resume()
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            downloadTask: URLSessionDownloadTask,
+            didWriteData bytesWritten: Int64,
+            totalBytesWritten: Int64,
+            totalBytesExpectedToWrite: Int64
+        ) {
+            guard totalBytesExpectedToWrite > 0 else {
+                return
+            }
+            progress(min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0), 1))
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            downloadTask: URLSessionDownloadTask,
+            didFinishDownloadingTo location: URL
+        ) {
+            guard let response = downloadTask.response else {
+                finish(with: .failure(WallspaceAPIError.invalidResponse))
+                return
+            }
+
+            progress(1)
+            finish(with: .success((location, response)))
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            guard let error else {
+                return
+            }
+            finish(with: .failure(error))
+        }
+
+        private func finish(with result: Result<(URL, URLResponse), Error>) {
+            guard let continuation else {
+                cleanup()
+                return
+            }
+
+            self.continuation = nil
+            cleanup()
+            continuation.resume(with: result)
+        }
+
+        private func cleanup() {
+            task = nil
+            session?.invalidateAndCancel()
+            session = nil
+        }
+
+        func cancel() {
+            task?.cancel()
+            finish(with: .failure(CancellationError()))
+        }
     }
 }
 

@@ -1,5 +1,12 @@
 import Foundation
 
+public protocol WallpaperPreparing: Sendable {
+    func prepareVideo(
+        for item: WallspaceWallpaperItem,
+        onProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> URL
+}
+
 public final class RemoteWallpaperPreparationService: @unchecked Sendable {
     private let session: WallspaceHTTPSession
     private let cacheRoot: URL
@@ -16,6 +23,13 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
     }
 
     public func prepareVideo(for item: WallspaceWallpaperItem) async throws -> URL {
+        try await prepareVideo(for: item, onProgress: nil)
+    }
+
+    public func prepareVideo(
+        for item: WallspaceWallpaperItem,
+        onProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> URL {
         guard let previewURL = item.masterURL ?? item.previewURL else {
             throw WallspaceAPIError.missingPreviewURL
         }
@@ -35,7 +49,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
             .appendingPathComponent(item.id)
             .appendingPathExtension("mp4")
 
-        let (temporaryURL, response) = try await session.download(from: previewURL)
+        let (temporaryURL, response) = try await session.download(from: previewURL, progress: onProgress)
         if let httpResponse = response as? HTTPURLResponse,
            !(200 ..< 300).contains(httpResponse.statusCode) {
             throw WallspaceAPIError.badStatusCode(httpResponse.statusCode)
@@ -45,6 +59,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
             try fileManager.removeItem(at: destinationURL)
         }
         try fileManager.copyItem(at: temporaryURL, to: destinationURL)
+        onProgress?(1)
         return destinationURL.standardizedFileURL
     }
 
@@ -65,3 +80,5 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
         return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL
     }
 }
+
+extension RemoteWallpaperPreparationService: WallpaperPreparing {}

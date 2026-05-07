@@ -12,24 +12,32 @@ final class WallpaperCatalogStore: ObservableObject {
         var previewHD = 0
     }
 
+    enum WallpaperTransferPhase: Equatable {
+        case downloading
+        case applying
+    }
+
     @Published private(set) var catalog: WallspaceWallpaperCatalog?
     @Published private(set) var isLoading = false
     @Published private(set) var stats = CacheStats()
     @Published private(set) var lastLoadError: String?
     @Published private(set) var lastApplyError: String?
     @Published private(set) var applyingWallpaperIDs: Set<String> = []
+    @Published private(set) var wallpaperDownloadProgress: [String: Double] = [:]
+    @Published private(set) var wallpaperTransferPhase: [String: WallpaperTransferPhase] = [:]
 
     private let remoteLoader: any WallspaceCatalogLoading
     private let cacheInspector: WallspaceCacheCatalogLoader
     private let mediaPrefetcher: any WallspaceMediaPrefetching
-    let wallpaperPreparationService: RemoteWallpaperPreparationService
+    let wallpaperPreparationService: any WallpaperPreparing
     private var loadTask: Task<Void, Never>?
+    private var wallpaperApplyTasks: [String: Task<Void, Never>] = [:]
 
     init(
         remoteLoader: any WallspaceCatalogLoading = WallspaceRemoteCatalogLoader(),
         cacheInspector: WallspaceCacheCatalogLoader = WallspaceCacheCatalogLoader(),
         mediaPrefetcher: any WallspaceMediaPrefetching = WallspaceMediaPrefetchService(),
-        wallpaperPreparationService: RemoteWallpaperPreparationService = RemoteWallpaperPreparationService()
+        wallpaperPreparationService: any WallpaperPreparing = RemoteWallpaperPreparationService()
     ) {
         self.remoteLoader = remoteLoader
         self.cacheInspector = cacheInspector
@@ -64,25 +72,85 @@ final class WallpaperCatalogStore: ObservableObject {
         }
     }
 
-    func applyWallpaper(item: WallspaceWallpaperItem, runtime: FluxWallRuntime, onRuntimeAction: @escaping () -> Void) async {
+    func startApplyingWallpaper(item: WallspaceWallpaperItem, runtime: FluxWallRuntime, onRuntimeAction: @escaping () -> Void) {
+        guard wallpaperApplyTasks[item.id] == nil else {
+            return
+        }
+
+        let task = Task { [weak self] in
+            guard let self else {
+                return
+            }
+            await self.applyWallpaper(item: item, runtime: runtime, onRuntimeAction: onRuntimeAction)
+        }
+        wallpaperApplyTasks[item.id] = task
+    }
+
+    func cancelWallpaperDownload(for itemID: String) {
+        wallpaperApplyTasks[itemID]?.cancel()
+    }
+
+    func isDownloadingWallpaper(_ itemID: String) -> Bool {
+        wallpaperTransferPhase[itemID] == .downloading
+    }
+
+    func isApplyingWallpaper(_ itemID: String) -> Bool {
+        wallpaperTransferPhase[itemID] == .applying
+    }
+
+    private func applyWallpaper(item: WallspaceWallpaperItem, runtime: FluxWallRuntime, onRuntimeAction: @escaping () -> Void) async {
         guard !applyingWallpaperIDs.contains(item.id) else {
             return
         }
 
         applyingWallpaperIDs.insert(item.id)
+        wallpaperTransferPhase[item.id] = .downloading
+        wallpaperDownloadProgress[item.id] = 0
         lastApplyError = nil
         defer {
             applyingWallpaperIDs.remove(item.id)
+            wallpaperTransferPhase[item.id] = nil
+            wallpaperDownloadProgress[item.id] = nil
+            wallpaperApplyTasks[item.id] = nil
             refreshStats()
         }
 
         do {
-            let localURL = try await wallpaperPreparationService.prepareVideo(for: item)
+            let localURL = try await wallpaperPreparationService.prepareVideo(for: item) { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    self?.wallpaperDownloadProgress[item.id] = progress
+                }
+            }
+            try Task.checkCancellation()
+            wallpaperTransferPhase[item.id] = .applying
             runtime.selectVideo(localURL)
             onRuntimeAction()
         } catch {
+            if isCancellation(error) {
+                lastApplyError = nil
+                return
+            }
+
             lastApplyError = "Failed to set wallpaper: \(error.localizedDescription)"
         }
+    }
+
+    private func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError {
+            lastApplyError = nil
+            return true
+        }
+
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+            return true
+        }
+
+        if let urlError = error as? URLError, urlError.code == .cancelled {
+            return true
+        }
+
+        return false
     }
 
     func prefetchDetailAssets(for item: WallspaceWallpaperItem) async {
@@ -1785,33 +1853,90 @@ private struct WallpaperDetailView: View {
             }
             .offset(y: -10)
 
-            Button {
-                Task {
-                    await catalogStore.applyWallpaper(
+            if runtime.currentWallpaperItemID == item.id {
+                Button {
+                    runtime.removeWallpaper()
+                    onRuntimeAction()
+                } label: {
+                    Text("Remove Wallpaper")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 38)
+                }
+                .buttonStyle(.plain)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(.white.opacity(0.12))
+                )
+                .overlay {
+                    Capsule(style: .continuous)
+                        .stroke(.white.opacity(0.15), lineWidth: 1)
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .offset(y: -10)
+                .padding(.trailing, 10)
+            } else if catalogStore.isDownloadingWallpaper(item.id) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        let progress = catalogStore.wallpaperDownloadProgress[item.id] ?? 0
+
+                        Text("Downloading \(Int(progress * 100))%")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.9))
+
+                        ProgressView(value: progress)
+                            .frame(width: 120)
+                            .tint(.white.opacity(0.92))
+                    }
+
+                    Button {
+                        catalogStore.cancelWallpaperDownload(for: item.id)
+                    } label: {
+                        Text("Cancel Download")
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 16)
+                            .frame(height: 38)
+                    }
+                    .buttonStyle(.plain)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(.white.opacity(0.08))
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(.white.opacity(0.12), lineWidth: 1)
+                    }
+                    .foregroundStyle(.white.opacity(0.82))
+                }
+                .offset(y: -10)
+                .padding(.trailing, 10)
+            } else {
+                Button {
+                    catalogStore.startApplyingWallpaper(
                         item: item,
                         runtime: runtime,
                         onRuntimeAction: onRuntimeAction
                     )
+                } label: {
+                    Text(catalogStore.isApplyingWallpaper(item.id) ? "Applying..." : "Set as Wallpaper")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 38)
                 }
-            } label: {
-                Text(catalogStore.applyingWallpaperIDs.contains(item.id) ? "Applying..." : "Set as Wallpaper")
-                    .font(.system(size: 12, weight: .bold))
-                    .padding(.horizontal, 20)
-                    .frame(height: 38)
+                .buttonStyle(.plain)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(.white.opacity(0.12))
+                )
+                .overlay {
+                    Capsule(style: .continuous)
+                        .stroke(.white.opacity(0.15), lineWidth: 1)
+                }
+                .foregroundStyle(item.masterURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
+                .disabled(item.masterURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
+                .offset(y: -10)
+                .padding(.trailing, 10)
             }
-            .buttonStyle(.plain)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.white.opacity(0.12))
-            )
-            .overlay {
-                Capsule(style: .continuous)
-                    .stroke(.white.opacity(0.15), lineWidth: 1)
-            }
-            .foregroundStyle(item.masterURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
-            .disabled(item.masterURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
-            .offset(y: -10)
-            .padding(.trailing, 10)
         }
     }
 }
@@ -2168,6 +2293,7 @@ private struct PreviewOrPosterView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             PosterImageView(url: item.resolvedPosterURL())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

@@ -84,6 +84,17 @@ public final class FluxWallRuntime: ObservableObject {
         return VideoMenuTitle.title(for: selectedVideo)
     }
 
+    public var currentWallpaperItemID: String? {
+        guard let selectedVideo,
+              selectedVideo.isFileURL,
+              selectedVideo.deletingLastPathComponent().lastPathComponent == "Wallpapers"
+        else {
+            return nil
+        }
+
+        return selectedVideo.deletingPathExtension().lastPathComponent
+    }
+
     public var isStartAtLoginEnabled: Bool {
         loginItemStatus.isEnabled
     }
@@ -150,6 +161,17 @@ public final class FluxWallRuntime: ObservableObject {
         settingsStore.setSelectedVideoURL(standardizedVideo)
         wantsPlayback = true
         applyPlaybackPreferences()
+    }
+
+    public func removeWallpaper() {
+        wallpaperController.stop()
+        wantsPlayback = false
+        hasPlaybackSession = false
+        appliedVideo = nil
+        appliedPlaybackSpeed = nil
+        selectedVideo = nil
+        settingsStore.setSelectedVideoURL(nil)
+        playbackState = videos.isEmpty ? .unavailable : .idle
     }
 
     private func isPreparedLocalVideo(_ video: URL) -> Bool {

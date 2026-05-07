@@ -150,4 +150,9 @@ private final class FakeWallspaceHTTPSession: WallspaceHTTPSession, @unchecked S
         let fileURL = try XCTUnwrap(downloadFileURL)
         return (fileURL, response)
     }
+
+    func download(from url: URL, progress: (@Sendable (Double) -> Void)?) async throws -> (URL, URLResponse) {
+        progress?(1)
+        return try await download(from: url)
+    }
 }
