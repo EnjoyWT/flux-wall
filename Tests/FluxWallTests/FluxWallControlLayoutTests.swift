@@ -29,6 +29,13 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("Text(\"By \\(creator)\")"))
     }
 
+    func testExploreListingBackButtonMatchesDetailStyle() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("IconButton(systemName: \"chevron.left\", action: onBack)"))
+        XCTAssertFalse(source.contains("Text(\"Back to Explore\")"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

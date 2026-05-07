@@ -405,7 +405,7 @@ struct FluxWallControlRootView: View {
                     favoritesStore: favoritesStore,
                     openDetail: { detailItem = $0 }
                 )
-                .background(Color.black)
+                .background(Color(white: 0.12))
                 .transition(.asymmetric(
                     insertion: .move(edge: .trailing),
                     removal: .move(edge: .trailing).combined(with: .opacity)
@@ -426,7 +426,7 @@ struct FluxWallControlRootView: View {
                     },
                     onRuntimeAction: onRuntimeAction
                 )
-                .background(Color.black)
+                .background(Color(white: 0.12))
                 .transition(.asymmetric(
                     insertion: .move(edge: .trailing),
                     removal: .move(edge: .trailing).combined(with: .opacity)
@@ -1387,15 +1387,12 @@ private struct ExploreListingHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Button(action: onBack) {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.left")
-                    Text("Back to Explore")
-                }
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
+            HStack {
+                IconButton(systemName: "chevron.left", action: onBack)
+                    .offset(y: -10)
+
+                Spacer()
             }
-            .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
@@ -2094,10 +2091,9 @@ private struct WallpaperCard: View {
                     .frame(width: cardSize.width, height: cardSize.height)
             } else {
                 card
-                    .aspectRatio(FluxWallVisualDesign.heroAspectRatio, contentMode: .fit)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: isHovered)
@@ -2124,7 +2120,7 @@ private struct PosterImageView: View {
     let url: URL?
 
     var body: some View {
-        Group {
+        ZStack {
             if let url, !url.isFileURL {
                 KFImage(url)
                     .resizable()
@@ -2136,14 +2132,12 @@ private struct PosterImageView: View {
                     }
                     .scaledToFill()
             } else {
-                ZStack {
-                    if let image {
-                        Image(nsImage: image)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        placeholder
-                    }
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    placeholder
                 }
             }
         }
@@ -2161,11 +2155,12 @@ private struct PosterImageView: View {
         ZStack {
             Rectangle()
                 .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
-                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            
             Image(systemName: "photo.on.rectangle")
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.38))
         }
+        .aspectRatio(16.0 / 9.0, contentMode: .fill) // 仅在占位图内部保持比例，不向外撑开宽度
     }
 }
 
@@ -2333,7 +2328,7 @@ private struct EmptyCatalogView: View {
 private struct FluxWallBackground: View {
     var body: some View {
         ZStack {
-            Color.black
+            Color(white: 0.1)
 
             Group {
                 Circle()
