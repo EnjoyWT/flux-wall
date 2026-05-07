@@ -36,7 +36,8 @@ final class FavoriteWallpaperStoreTests: XCTestCase {
                 ]
             ),
             trending: WallspaceWallpaperSection(title: "Trending", items: []),
-            editorsPick: WallspaceWallpaperSection(title: "Editors", items: [])
+            editorsPick: WallspaceWallpaperSection(title: "Editors", items: []),
+            custom: WallspaceWallpaperSection(title: "Custom", items: [])
         )
 
         let items = store.favoriteItems(from: catalog)

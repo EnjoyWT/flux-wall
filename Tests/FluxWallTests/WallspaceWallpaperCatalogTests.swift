@@ -1,6 +1,7 @@
 import XCTest
 @testable import FluxWallCore
 
+@MainActor
 final class WallspaceWallpaperCatalogTests: XCTestCase {
     func testLoadsHomeSectionsFromCachedHomeResponse() throws {
         let cacheRoot = try makeCacheRoot()

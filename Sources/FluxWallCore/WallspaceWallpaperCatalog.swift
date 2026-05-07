@@ -60,13 +60,17 @@ public struct WallspaceWallpaperCatalog: Equatable {
     public let heroCarousel: WallspaceWallpaperSection
     public let trending: WallspaceWallpaperSection
     public let editorsPick: WallspaceWallpaperSection
+    public let custom: WallspaceWallpaperSection
 
     public var allItems: [WallspaceWallpaperItem] {
         var seen = Set<String>()
         var items: [WallspaceWallpaperItem] = []
-        for item in heroCarousel.items + trending.items + editorsPick.items where !seen.contains(item.id) {
-            seen.insert(item.id)
-            items.append(item)
+        let allSections = [heroCarousel, trending, editorsPick, custom]
+        for section in allSections {
+            for item in section.items where !seen.contains(item.id) {
+                seen.insert(item.id)
+                items.append(item)
+            }
         }
         return items
     }
@@ -90,6 +94,7 @@ public final class WallspaceCacheCatalogLoader {
         self.fileManager = fileManager
     }
 
+    @MainActor
     public func load() throws -> WallspaceWallpaperCatalog {
         guard let home = loadCachedHomeResponse() else {
             return fallbackCatalog()
@@ -119,7 +124,8 @@ public final class WallspaceCacheCatalogLoader {
             cacheRoot: cacheRoot,
             heroCarousel: hero,
             trending: trending,
-            editorsPick: editors
+            editorsPick: editors,
+            custom: WallspaceWallpaperSection(title: "Custom Videos", items: CustomVideoManager.shared.loadCustomVideos())
         )
     }
 
@@ -175,6 +181,7 @@ public final class WallspaceCacheCatalogLoader {
         )
     }
 
+    @MainActor
     private func fallbackCatalog() -> WallspaceWallpaperCatalog {
         let items = localPreviewVideoURLs().map { url in
             let id = url.deletingPathExtension().lastPathComponent
@@ -190,7 +197,8 @@ public final class WallspaceCacheCatalogLoader {
             cacheRoot: cacheRoot,
             heroCarousel: WallspaceWallpaperSection(title: "Local Videos", items: items),
             trending: WallspaceWallpaperSection(title: "Latest Collection", items: []),
-            editorsPick: WallspaceWallpaperSection(title: "Wallspace Picks", items: [])
+            editorsPick: WallspaceWallpaperSection(title: "Wallspace Picks", items: []),
+            custom: WallspaceWallpaperSection(title: "Custom Videos", items: CustomVideoManager.shared.loadCustomVideos())
         )
     }
 

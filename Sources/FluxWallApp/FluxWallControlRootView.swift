@@ -1,6 +1,7 @@
 import AppKit
 import FluxWallCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class WallpaperCatalogStore: ObservableObject {
@@ -35,6 +36,15 @@ final class WallpaperCatalogStore: ObservableObject {
             previews: cacheStats.previews,
             previewHD: cacheStats.previewHD
         )
+    }
+
+    func importVideo(from url: URL) {
+        do {
+            _ = try CustomVideoManager.shared.importVideo(from: url)
+            reload()
+        } catch {
+            lastLoadError = "Failed to import video: \(error.localizedDescription)"
+        }
     }
 }
 
@@ -89,7 +99,7 @@ struct FluxWallControlRootView: View {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
-                
+
                 Text("Flux Wall")
                     .font(.system(size: 16, weight: .bold))
             }
@@ -100,17 +110,17 @@ struct FluxWallControlRootView: View {
                     TopNavigationButton(
                         item: item,
                         isSelected: section == item,
-                        action: { 
+                        action: {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                section = item 
+                                section = item
                             }
                         }
                     )
                 }
             }
-            
+
             Spacer()
-            
+
             // Status Info
             HStack(spacing: 20) {
                 VStack(alignment: .trailing, spacing: 0) {
@@ -120,7 +130,7 @@ struct FluxWallControlRootView: View {
                         .font(.system(size: 8))
                         .foregroundStyle(.white.opacity(0.5))
                 }
-                
+
                 Image(systemName: "person.circle.fill")
                     .font(.system(size: 20))
                     .foregroundStyle(.white.opacity(0.8))
@@ -143,6 +153,7 @@ struct FluxWallControlRootView: View {
         case .library:
             LibraryWallpaperView(
                 catalog: catalogStore.catalog,
+                catalogStore: catalogStore,
                 favoritesStore: favoritesStore,
                 openDetail: { detailItem = $0 }
             )
@@ -167,7 +178,7 @@ private enum FluxWallBrowserSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .home: "首页"
-        case .library: "库"
+        case .library: "收藏夹"
         case .settings: "设置"
         }
     }
@@ -333,6 +344,7 @@ private struct HomeWallpaperView: View {
                                 openDetail: openDetail
                             )
                             .padding(.top, 48) // 拉开下方白区的间距
+
                             WallpaperSectionRow(
                                 section: catalog.editorsPick,
                                 favoritesStore: favoritesStore,
@@ -503,6 +515,8 @@ private struct WallpaperSectionRow: View {
     let section: WallspaceWallpaperSection
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let openDetail: (WallspaceWallpaperItem) -> Void
+    var showAddButton: Bool = false
+    var onAdd: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -520,6 +534,10 @@ private struct WallpaperSectionRow: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: FluxWallVisualDesign.wallpaperSectionCardSpacing) {
+                    if showAddButton {
+                        AddVideoButton(action: onAdd ?? {})
+                    }
+
                     ForEach(section.items) { item in
                         WallpaperCard(
                             item: item,
@@ -536,8 +554,54 @@ private struct WallpaperSectionRow: View {
     }
 }
 
+private struct AddVideoButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 12) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 32))
+                Text("添加视频")
+                    .font(.system(size: 14, weight: .bold))
+            }
+            .frame(width: FluxWallVisualDesign.wallpaperSectionCardSize.width, height: FluxWallVisualDesign.wallpaperSectionCardSize.height)
+            .background {
+                RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
+                    .fill(.white.opacity(isHovered ? 0.12 : 0.06))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
+                            .strokeBorder(.white.opacity(0.1), style: StrokeStyle(lineWidth: 2, dash: [6]))
+                    }
+            }
+            .foregroundStyle(.white.opacity(isHovered ? 0.9 : 0.6))
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
+    }
+}
+
+private struct CustomEmptySection: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Custom Videos")
+                .font(.system(size: 22, weight: .bold))
+                .padding(.horizontal, 60)
+
+            AddVideoButton(action: onAdd)
+                .padding(.horizontal, 60)
+        }
+    }
+}
+
 private struct LibraryWallpaperView: View {
     let catalog: WallspaceWallpaperCatalog?
+    @ObservedObject var catalogStore: WallpaperCatalogStore
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let openDetail: (WallspaceWallpaperItem) -> Void
 
@@ -549,36 +613,83 @@ private struct LibraryWallpaperView: View {
         let items = catalog.map { favoritesStore.favoriteItems(from: $0) } ?? []
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Saved Wallpapers")
-                        .font(.system(size: 32, weight: .bold))
-                    Text("Your collection of \(items.count) saved wallpapers")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
+            VStack(alignment: .leading, spacing: 48) {
+                // Custom Videos Section
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Custom Videos")
+                        .font(.system(size: 24, weight: .bold))
+
+                    if let catalog {
+                        if !catalog.custom.items.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: FluxWallVisualDesign.wallpaperSectionCardSpacing) {
+                                    AddVideoButton(action: {
+                                        let panel = NSOpenPanel()
+                                        panel.allowsMultipleSelection = false
+                                        panel.canChooseDirectories = false
+                                        panel.allowedContentTypes = [.movie, .video, .quickTimeMovie, .mpeg4Movie]
+                                        if panel.runModal() == .OK, let url = panel.url {
+                                            catalogStore.importVideo(from: url)
+                                        }
+                                    })
+
+                                    ForEach(catalog.custom.items) { item in
+                                        WallpaperCard(
+                                            item: item,
+                                            isFavorite: favoritesStore.contains(item.id),
+                                            toggleFavorite: { favoritesStore.toggle(item.id) },
+                                            openDetail: { openDetail(item) },
+                                            cardSize: FluxWallVisualDesign.wallpaperSectionCardSize
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            AddVideoButton(action: {
+                                let panel = NSOpenPanel()
+                                panel.allowsMultipleSelection = false
+                                panel.canChooseDirectories = false
+                                panel.allowedContentTypes = [.movie, .video, .quickTimeMovie, .mpeg4Movie]
+                                if panel.runModal() == .OK, let url = panel.url {
+                                    catalogStore.importVideo(from: url)
+                                }
+                            })
+                        }
+                    }
                 }
 
-                if items.isEmpty {
-                    EmptyCatalogView(
-                        title: "No saved wallpapers yet",
-                        message: "Saved wallpapers will appear here."
-                    )
-                    .frame(maxWidth: 540)
-                    .padding(.top, 20)
-                } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
-                        ForEach(items) { item in
-                            WallpaperCard(
-                                item: item,
-                                isFavorite: true,
-                                toggleFavorite: { favoritesStore.toggle(item.id) },
-                                openDetail: { openDetail(item) }
-                            )
+                // Favorites Section
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Saved Wallpapers")
+                            .font(.system(size: 24, weight: .bold))
+                        Text("Your collection of \(items.count) saved wallpapers")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+
+                    if items.isEmpty {
+                        EmptyCatalogView(
+                            title: "No saved wallpapers yet",
+                            message: "Saved wallpapers will appear here."
+                        )
+                        .frame(maxWidth: 540)
+                    } else {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
+                            ForEach(items) { item in
+                                WallpaperCard(
+                                    item: item,
+                                    isFavorite: true,
+                                    toggleFavorite: { favoritesStore.toggle(item.id) },
+                                    openDetail: { openDetail(item) }
+                                )
+                            }
                         }
                     }
                 }
             }
             .padding(FluxWallVisualDesign.padding)
+            .padding(.top, 40)
         }
     }
 }
@@ -1207,20 +1318,20 @@ private struct FluxWallBackground: View {
     var body: some View {
         ZStack {
             Color.black
-            
+
             Group {
                 Circle()
                     .fill(Color.blue.opacity(0.15))
                     .frame(width: 600, height: 600)
                     .blur(radius: 100)
                     .offset(x: -200, y: -200)
-                
+
                 Circle()
                     .fill(Color.purple.opacity(0.15))
                     .frame(width: 600, height: 600)
                     .blur(radius: 100)
                     .offset(x: 300, y: 300)
-                
+
                 Circle()
                     .fill(Color.indigo.opacity(0.1))
                     .frame(width: 500, height: 500)

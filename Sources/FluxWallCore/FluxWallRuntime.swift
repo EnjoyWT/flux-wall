@@ -153,8 +153,9 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     private func isPreparedLocalVideo(_ video: URL) -> Bool {
-        video.isFileURL &&
-            video.pathExtension.lowercased() == "mp4" &&
+        let ext = video.pathExtension.lowercased()
+        return video.isFileURL &&
+            (ext == "mp4" || ext == "mov") &&
             FileManager.default.fileExists(atPath: video.path)
     }
 
