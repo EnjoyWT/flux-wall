@@ -8,6 +8,16 @@ final class FluxWallControlArchitectureTests: XCTestCase {
         XCTAssertFalse(source.contains("@StateObject private var exploreStore"))
     }
 
+    func testRootViewKeepsModuleViewsMountedInsteadOfSwitchingContent() throws {
+        let source = try String(contentsOf: rootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertFalse(source.contains("switch section"))
+        XCTAssertTrue(source.contains("PersistentModuleView("))
+        XCTAssertTrue(source.contains("isVisible: section == .home"))
+        XCTAssertTrue(source.contains("isVisible: section == .explore"))
+        XCTAssertTrue(source.contains("isVisible: section == .library"))
+    }
+
     func testWindowControllerUsesLoadIfNeededWhenShowingWindow() throws {
         let source = try String(contentsOf: windowControllerSourceURL(), encoding: .utf8)
 

@@ -342,46 +342,52 @@ struct FluxWallControlRootView: View {
         .background(Color.clear)
     }
 
-    @ViewBuilder
     private var content: some View {
-        switch section {
-        case .home:
-            HomeWallpaperView(
-                catalog: catalogStore.catalog,
-                isLoading: catalogStore.isLoading,
-                loadError: catalogStore.lastLoadError,
-                retry: { catalogStore.reload(force: true) },
-                favoritesStore: favoritesStore,
-                openDetail: { detailItem = $0 }
-            )
-        case .explore:
-            ExploreWallpaperView(
-                page: exploreStore.page,
-                selectedCategory: exploreStore.selectedCategory,
-                selectedCategorySection: exploreStore.selectedCategorySection,
-                isLoading: exploreStore.isLoading,
-                isCategoryLoading: exploreStore.isCategoryLoading,
-                loadError: exploreStore.loadError,
-                retry: { exploreStore.retry(force: true) },
-                selectCategory: { exploreStore.selectCategory($0) },
-                favoritesStore: favoritesStore,
-                openDetail: { detailItem = $0 }
-            )
-            .padding(.top, 60)
-        case .library:
-            LibraryWallpaperView(
-                catalog: catalogStore.catalog,
-                catalogStore: catalogStore,
-                favoritesStore: favoritesStore,
-                openDetail: { detailItem = $0 }
-            )
-            .padding(.top, 60)
-        case .settings:
-            SettingsWallpaperView(
-                runtime: runtime,
-                onRuntimeAction: onRuntimeAction
-            )
-            .padding(.top, 60)
+        ZStack {
+            PersistentModuleView(isVisible: section == .home) {
+                HomeWallpaperView(
+                    catalog: catalogStore.catalog,
+                    isLoading: catalogStore.isLoading,
+                    loadError: catalogStore.lastLoadError,
+                    retry: { catalogStore.reload(force: true) },
+                    favoritesStore: favoritesStore,
+                    openDetail: { detailItem = $0 }
+                )
+            }
+
+            PersistentModuleView(isVisible: section == .explore) {
+                ExploreWallpaperView(
+                    page: exploreStore.page,
+                    selectedCategory: exploreStore.selectedCategory,
+                    selectedCategorySection: exploreStore.selectedCategorySection,
+                    isLoading: exploreStore.isLoading,
+                    isCategoryLoading: exploreStore.isCategoryLoading,
+                    loadError: exploreStore.loadError,
+                    retry: { exploreStore.retry(force: true) },
+                    selectCategory: { exploreStore.selectCategory($0) },
+                    favoritesStore: favoritesStore,
+                    openDetail: { detailItem = $0 }
+                )
+                .padding(.top, 60)
+            }
+
+            PersistentModuleView(isVisible: section == .library) {
+                LibraryWallpaperView(
+                    catalog: catalogStore.catalog,
+                    catalogStore: catalogStore,
+                    favoritesStore: favoritesStore,
+                    openDetail: { detailItem = $0 }
+                )
+                .padding(.top, 60)
+            }
+
+            PersistentModuleView(isVisible: section == .settings) {
+                SettingsWallpaperView(
+                    runtime: runtime,
+                    onRuntimeAction: onRuntimeAction
+                )
+                .padding(.top, 60)
+            }
         }
     }
 
@@ -393,6 +399,20 @@ struct FluxWallControlRootView: View {
         if panel.runModal() == .OK, let url = panel.url {
             catalogStore.importVideo(from: url)
         }
+    }
+}
+
+private struct PersistentModuleView<Content: View>: View {
+    let isVisible: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
+            .zIndex(isVisible ? 1 : 0)
     }
 }
 
@@ -416,6 +436,15 @@ enum HeroCarouselPresentation {
 
     static func thumbnailOverlayOpacity(isSelected: Bool, isHovered: Bool) -> Double {
         isSelected || isHovered ? 0 : 0.34
+    }
+
+    static func heroBackgroundScale(isSelected: Bool, overscroll: CGFloat) -> CGFloat {
+        let baseScale: CGFloat = isSelected ? 1.04 : 1.0
+        guard overscroll > 0 else {
+            return baseScale
+        }
+
+        return min(baseScale + (overscroll / 1400), 1.14)
     }
 }
 
@@ -611,6 +640,7 @@ private struct HomeWallpaperView: View {
                                         HeroCarouselView(
                                             items: items,
                                             currentIndex: $featuredIndex,
+                                            overscroll: overscroll,
                                             favoritesStore: favoritesStore,
                                             openDetail: openDetail
                                         )
@@ -722,6 +752,7 @@ private struct CatalogErrorState: View {
 private struct HeroCarouselView: View {
     let items: [WallspaceWallpaperItem]
     @Binding var currentIndex: Int
+    let overscroll: CGFloat
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let openDetail: (WallspaceWallpaperItem) -> Void
 
@@ -737,6 +768,7 @@ private struct HeroCarouselView: View {
                 HeroCarouselSlide(
                     item: item,
                     isSelected: index == currentIndex,
+                    overscroll: overscroll,
                     shouldUsePreview: preloadedIndices.contains(index),
                     isFavorite: favoritesStore.contains(item.id),
                     toggleFavorite: { favoritesStore.toggle(item.id) },
@@ -754,18 +786,22 @@ private struct HeroCarouselView: View {
 private struct HeroCarouselSlide: View {
     let item: WallspaceWallpaperItem
     let isSelected: Bool
+    let overscroll: CGFloat
     let shouldUsePreview: Bool
     let isFavorite: Bool
     let toggleFavorite: () -> Void
     let openDetail: () -> Void
 
     var body: some View {
+        let heroImageScale = HeroCarouselPresentation.heroBackgroundScale(isSelected: isSelected, overscroll: overscroll)
+
         ZStack(alignment: .bottomLeading) {
             PreviewOrPosterView(
                 item: item,
                 shouldUsePreview: shouldUsePreview,
                 isPlaying: isSelected
             )
+            .scaleEffect(heroImageScale)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .layoutPriority(-1)
             .clipped()
@@ -786,50 +822,67 @@ private struct HeroCarouselSlide: View {
                         Text("FEATURED")
                             .font(.system(size: 11, weight: .black))
                             .tracking(1.4)
-                            .padding(.horizontal, 10)
-                            .frame(height: 24)
-                            .background(.white.opacity(0.14), in: Capsule(style: .continuous))
+                            .foregroundStyle(.white.opacity(0.82))
 
                         Text(item.title)
-                            .font(.system(size: 46, weight: .black))
+                            .font(.system(size: 50, weight: .heavy))
                             .lineLimit(2)
                             .frame(maxWidth: 620, alignment: .leading)
 
-                        if let creator = item.creator, !creator.isEmpty {
-                            Text("By \(creator)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.72))
-                        }
-
-                        MetadataLine(item: item)
+                        HeroCarouselMetadataRow(item: item)
                     }
 
                     HStack(spacing: 12) {
                         Button(action: openDetail) {
                             HStack(spacing: 8) {
-                                Image(systemName: "play.fill")
                                 Text("View Wallpaper")
+                                Image(systemName: "arrow.up.right")
                             }
-                            .font(.system(size: 13, weight: .bold))
-                            .padding(.horizontal, 20)
-                            .frame(height: 38)
-                            .background(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 28)
+                            .frame(height: 56)
+                            .background(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(0.92),
+                                        Color.white.opacity(0.78)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .clipShape(Capsule(style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color.black.opacity(0.74))
 
                         IconButton(
                             systemName: isFavorite ? "heart.fill" : "heart",
                             active: isFavorite,
                             action: toggleFavorite
                         )
-                        .foregroundStyle(.white)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .foregroundStyle(.white.opacity(0.92))
+                        .background(.white.opacity(0.06), in: Circle())
                     }
                 }
             }
         }
+    }
+}
+
+private struct HeroCarouselMetadataRow: View {
+    let item: WallspaceWallpaperItem
+
+    var body: some View {
+        HStack(spacing: 24) {
+            Text(item.heroCategoryText)
+            Text(item.resolutionText)
+            Text(item.fileSizeText)
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(.white.opacity(0.72))
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
     }
 }
 
@@ -1987,6 +2040,16 @@ private struct FluxWallBackground: View {
 }
 
 private extension WallspaceWallpaperItem {
+    var heroCategoryText: String {
+        if let categoryID, let categoryName = Self.wallspaceCategoryNames[categoryID] {
+            return categoryName
+        }
+        if let creator, !creator.isEmpty {
+            return creator
+        }
+        return "Featured"
+    }
+
     var resolutionText: String {
         guard let resolutionWidth, let resolutionHeight else {
             return "Unknown"
@@ -2007,4 +2070,16 @@ private extension WallspaceWallpaperItem {
         }
         return "\(durationSeconds)s"
     }
+
+    private static let wallspaceCategoryNames: [Int: String] = [
+        1: "Nature",
+        2: "Space",
+        3: "Anime",
+        4: "Cars",
+        5: "City",
+        7: "Video Games",
+        9: "Sci-fi",
+        14: "Fantasy",
+        15: "Cats"
+    ]
 }

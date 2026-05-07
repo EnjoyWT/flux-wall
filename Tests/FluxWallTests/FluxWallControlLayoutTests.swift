@@ -24,6 +24,9 @@ final class FluxWallControlLayoutTests: XCTestCase {
 
         XCTAssertTrue(source.contains("Text(\"FEATURED\")"))
         XCTAssertTrue(source.contains("Text(\"View Wallpaper\")"))
+        XCTAssertTrue(source.contains("Image(systemName: \"arrow.up.right\")"))
+        XCTAssertTrue(source.contains("HeroCarouselMetadataRow(item: item)"))
+        XCTAssertFalse(source.contains("Text(\"By \\(creator)\")"))
     }
 
     private func fluxWallControlRootViewSourceURL() -> URL {

@@ -32,6 +32,14 @@ final class HeroCarouselPresentationTests: XCTestCase {
         XCTAssertFalse(source.contains(".padding(.leading, 60)"))
     }
 
+    func testHeroAppliesDedicatedBackgroundImageScale() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("heroBackgroundScale(isSelected: isSelected, overscroll: overscroll)"))
+        XCTAssertTrue(source.contains(".scaleEffect(heroImageScale)"))
+        XCTAssertFalse(source.contains(".scaleEffect(x: heroImageScale"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
