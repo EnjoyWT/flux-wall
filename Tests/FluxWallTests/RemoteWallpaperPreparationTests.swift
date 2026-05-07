@@ -1,0 +1,92 @@
+import XCTest
+@testable import FluxWallCore
+
+final class RemoteWallpaperPreparationTests: XCTestCase {
+    func testReturnsExistingPreparedVideoWithoutDownloading() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let preparedURL = cacheRoot
+            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("111.mp4")
+        try FileManager.default.createDirectory(at: preparedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("existing".utf8).write(to: preparedURL)
+
+        let session = FakeWallspaceHTTPSession()
+        let service = RemoteWallpaperPreparationService(session: session, cacheRoot: cacheRoot)
+        let item = WallspaceWallpaperItem(
+            id: "111",
+            title: "Existing Wallpaper",
+            previewURL: URL(string: "https://media.example.test/wallpaper/111/previewhd.mp4")
+        )
+
+        let localURL = try await service.prepareVideo(for: item)
+
+        XCTAssertEqual(localURL.standardizedFileURL, preparedURL.standardizedFileURL)
+        XCTAssertTrue(session.downloadedURLs.isEmpty)
+    }
+
+    func testDownloadsPreviewHDVideoIntoWallspaceCache() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let downloadFile = cacheRoot.appendingPathComponent("temp-download.mp4")
+        try Data("remote-video".utf8).write(to: downloadFile)
+
+        let session = FakeWallspaceHTTPSession(downloadFileURL: downloadFile)
+        let service = RemoteWallpaperPreparationService(session: session, cacheRoot: cacheRoot)
+        let item = WallspaceWallpaperItem(
+            id: "222",
+            title: "Remote Wallpaper",
+            previewURL: URL(string: "https://media.example.test/wallpaper/222/previewhd.mp4")
+        )
+
+        let localURL = try await service.prepareVideo(for: item)
+
+        XCTAssertEqual(session.downloadedURLs.map(\.absoluteString), ["https://media.example.test/wallpaper/222/previewhd.mp4"])
+        XCTAssertEqual(localURL.lastPathComponent, "222.mp4")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: localURL.path))
+        XCTAssertEqual(try Data(contentsOf: localURL), Data("remote-video".utf8))
+    }
+
+    private func makeCacheRoot() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: url)
+        }
+        return url
+    }
+}
+
+private final class FakeWallspaceHTTPSession: WallspaceHTTPSession, @unchecked Sendable {
+    private(set) var requests: [URLRequest] = []
+    private(set) var downloadedURLs: [URL] = []
+
+    let responseData: Data
+    let response: URLResponse
+    let downloadFileURL: URL?
+
+    init(
+        responseData: Data = Data(),
+        response: URLResponse = HTTPURLResponse(
+            url: URL(string: "https://api.example.test")!,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: nil
+        )!,
+        downloadFileURL: URL? = nil
+    ) {
+        self.responseData = responseData
+        self.response = response
+        self.downloadFileURL = downloadFileURL
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        requests.append(request)
+        return (responseData, response)
+    }
+
+    func download(from url: URL) async throws -> (URL, URLResponse) {
+        downloadedURLs.append(url)
+        let fileURL = try XCTUnwrap(downloadFileURL)
+        return (fileURL, response)
+    }
+}

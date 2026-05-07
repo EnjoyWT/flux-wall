@@ -18,12 +18,13 @@ final class WallpaperCatalogStore: ObservableObject {
     @Published private(set) var lastApplyError: String?
     @Published private(set) var applyingWallpaperIDs: Set<String> = []
 
-    private let remoteLoader: WallspaceRemoteCatalogLoader
+    private let remoteLoader: any WallspaceCatalogLoading
     private let cacheInspector: WallspaceCacheCatalogLoader
     private let wallpaperPreparationService: RemoteWallpaperPreparationService
+    private var loadTask: Task<Void, Never>?
 
     init(
-        remoteLoader: WallspaceRemoteCatalogLoader = WallspaceRemoteCatalogLoader(),
+        remoteLoader: any WallspaceCatalogLoading = WallspaceRemoteCatalogLoader(),
         cacheInspector: WallspaceCacheCatalogLoader = WallspaceCacheCatalogLoader(),
         wallpaperPreparationService: RemoteWallpaperPreparationService = RemoteWallpaperPreparationService()
     ) {
@@ -33,9 +34,13 @@ final class WallpaperCatalogStore: ObservableObject {
         reload()
     }
 
-    func reload() {
-        Task {
-            await loadCatalog()
+    func reload(force: Bool = false) {
+        guard loadTask == nil else {
+            return
+        }
+
+        loadTask = Task {
+            await loadCatalog(force: force)
         }
     }
 
@@ -69,15 +74,16 @@ final class WallpaperCatalogStore: ObservableObject {
         }
     }
 
-    private func loadCatalog() async {
+    private func loadCatalog(force: Bool) async {
         isLoading = true
         defer {
             isLoading = false
             refreshStats()
+            loadTask = nil
         }
 
         do {
-            catalog = try await remoteLoader.load()
+            catalog = try await remoteLoader.load(forceRefresh: force)
             lastLoadError = nil
         } catch {
             catalog = nil
@@ -197,7 +203,7 @@ struct FluxWallControlRootView: View {
                 catalog: catalogStore.catalog,
                 isLoading: catalogStore.isLoading,
                 loadError: catalogStore.lastLoadError,
-                retry: catalogStore.reload,
+                retry: { catalogStore.reload(force: true) },
                 favoritesStore: favoritesStore,
                 openDetail: { detailItem = $0 }
             )
@@ -216,6 +222,29 @@ struct FluxWallControlRootView: View {
             )
             .padding(.top, 60)
         }
+    }
+}
+
+enum HeroCarouselPresentation {
+    static func previewIndices(currentIndex: Int, itemCount: Int) -> Set<Int> {
+        guard itemCount > 0 else {
+            return []
+        }
+
+        let normalizedIndex = ((currentIndex % itemCount) + itemCount) % itemCount
+        guard itemCount > 1 else {
+            return [normalizedIndex]
+        }
+
+        return [
+            normalizedIndex,
+            (normalizedIndex + itemCount - 1) % itemCount,
+            (normalizedIndex + 1) % itemCount
+        ]
+    }
+
+    static func thumbnailOverlayOpacity(isSelected: Bool, isHovered: Bool) -> Double {
+        isSelected || isHovered ? 0 : 0.34
     }
 }
 
@@ -347,6 +376,8 @@ private struct TopNavigationButton: View {
 }
 
 private struct HomeWallpaperView: View {
+    private static let scrollCoordinateSpaceName = "home-wallpaper-scroll"
+
     let catalog: WallspaceWallpaperCatalog?
     let isLoading: Bool
     let loadError: String?
@@ -356,7 +387,6 @@ private struct HomeWallpaperView: View {
 
     @State private var featuredIndex = 0
     private let carouselTimer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
-
     var body: some View {
         GeometryReader { outerGeo in
             Group {
@@ -369,8 +399,8 @@ private struct HomeWallpaperView: View {
                         VStack(spacing: 0) {
                             if let items = catalog?.heroCarousel.items, !items.isEmpty {
                                 GeometryReader { geo in
-                                    let scrollOffset = geo.frame(in: .global).minY
-                                    let scale = scrollOffset > 0 ? 1 + (scrollOffset / 1000) : 1.0
+                                    let overscroll = max(0, geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY)
+                                    let verticalScale = overscroll > 0 ? 1 + (overscroll / 1000) : 1.0
 
                                     ZStack(alignment: .bottom) {
                                         HeroCarouselView(
@@ -379,8 +409,8 @@ private struct HomeWallpaperView: View {
                                             favoritesStore: favoritesStore,
                                             openDetail: openDetail
                                         )
-                                        .scaleEffect(scale)
-                                        .offset(y: scrollOffset > 0 ? -scrollOffset : 0)
+                                        .scaleEffect(x: 1, y: verticalScale, anchor: .top)
+                                        .offset(y: -overscroll)
 
                                         CarouselThumbnails(
                                             items: items,
@@ -414,6 +444,7 @@ private struct HomeWallpaperView: View {
                             .padding(.bottom, 100)
                         }
                     }
+                    .coordinateSpace(name: Self.scrollCoordinateSpaceName)
                 }
             }
             .ignoresSafeArea()
@@ -421,8 +452,18 @@ private struct HomeWallpaperView: View {
         .onReceive(carouselTimer) { _ in
             let count = catalog?.heroCarousel.items.count ?? 0
             guard count > 1 else { return }
-            withAnimation(.spring(response: 0.8, dampingFraction: 0.8)) {
+            withAnimation(.easeInOut(duration: 0.26)) {
                 featuredIndex = (featuredIndex + 1) % count
+            }
+        }
+        .onChange(of: catalog?.heroCarousel.items.count ?? 0) { _, count in
+            guard count > 0 else {
+                featuredIndex = 0
+                return
+            }
+
+            if featuredIndex >= count {
+                featuredIndex = 0
             }
         }
     }
@@ -479,55 +520,82 @@ private struct HeroCarouselView: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
 
     var body: some View {
+        let preloadedIndices = HeroCarouselPresentation.previewIndices(
+            currentIndex: currentIndex,
+            itemCount: items.count
+        )
+
         ZStack {
             ForEach(items.indices, id: \.self) { index in
-                if index == currentIndex {
-                    let item = items[index]
-                    ZStack(alignment: .bottomLeading) {
-                        PreviewOrPosterView(item: item)
-                            .transition(.opacity.combined(with: .scale(scale: 1.02)))
-
-                        LinearGradient(
-                            colors: [.black.opacity(0.4), .clear],
-                            startPoint: .bottom,
-                            endPoint: .center
-                        )
-
-                        // Float Controls on the left
-                        HStack(spacing: 12) {
-                            Button(action: { openDetail(item) }) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "play.fill")
-                                    Text("查看详情")
-                                }
-                                .font(.system(size: 13, weight: .bold))
-                                .padding(.horizontal, 20)
-                                .frame(height: 38)
-                                .background(.ultraThinMaterial)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(.white.opacity(0.4), lineWidth: 1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.white)
-
-                            let isFavorite = favoritesStore.contains(item.id)
-                            IconButton(
-                                systemName: isFavorite ? "heart.fill" : "heart",
-                                active: isFavorite,
-                                action: { favoritesStore.toggle(item.id) }
-                            )
-                            .foregroundStyle(.white) // 强制白色
-                            .background(.ultraThinMaterial, in: Circle())
-                        }
-                        .padding(.leading, 60)
-                        .padding(.bottom, 130) // 整体往上拉一点
-                    }
-                    .zIndex(1)
-                }
+                let item = items[index]
+                HeroCarouselSlide(
+                    item: item,
+                    isSelected: index == currentIndex,
+                    shouldUsePreview: preloadedIndices.contains(index),
+                    isFavorite: favoritesStore.contains(item.id),
+                    toggleFavorite: { favoritesStore.toggle(item.id) },
+                    openDetail: { openDetail(item) }
+                )
+                .opacity(index == currentIndex ? 1 : 0)
+                .zIndex(index == currentIndex ? 1 : 0)
+                .allowsHitTesting(index == currentIndex)
             }
+        }
+        .animation(.easeInOut(duration: 0.26), value: currentIndex)
+    }
+}
+
+private struct HeroCarouselSlide: View {
+    let item: WallspaceWallpaperItem
+    let isSelected: Bool
+    let shouldUsePreview: Bool
+    let isFavorite: Bool
+    let toggleFavorite: () -> Void
+    let openDetail: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            PreviewOrPosterView(
+                item: item,
+                shouldUsePreview: shouldUsePreview,
+                isPlaying: isSelected
+            )
+
+            LinearGradient(
+                colors: [.black.opacity(0.4), .clear],
+                startPoint: .bottom,
+                endPoint: .center
+            )
+
+            HStack(spacing: 12) {
+                Button(action: openDetail) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.fill")
+                        Text("查看详情")
+                    }
+                    .font(.system(size: 13, weight: .bold))
+                    .padding(.horizontal, 20)
+                    .frame(height: 38)
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(.white.opacity(0.4), lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white)
+
+                IconButton(
+                    systemName: isFavorite ? "heart.fill" : "heart",
+                    active: isFavorite,
+                    action: toggleFavorite
+                )
+                .foregroundStyle(.white)
+                .background(.ultraThinMaterial, in: Circle())
+            }
+            .padding(.leading, 60)
+            .padding(.bottom, 130)
         }
     }
 }
@@ -570,7 +638,9 @@ private struct ThumbnailCard: View {
                 .frame(width: 140, height: 79)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(.black.opacity(HeroCarouselPresentation.thumbnailOverlayOpacity(isSelected: isSelected, isHovered: isHovered)))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .stroke(.white.opacity(isSelected ? 0.6 : (isHovered ? 0.9 : 0)), lineWidth: isSelected || isHovered ? 2 : 0)
                 }
                 .scaleEffect(isSelected || isHovered ? 1.05 : 1.0)
@@ -1226,10 +1296,12 @@ private struct WallpaperCard: View {
 
 private struct PreviewOrPosterView: View {
     let item: WallspaceWallpaperItem
+    var shouldUsePreview = true
+    var isPlaying = true
 
     var body: some View {
-        if let url = item.previewURL {
-            FluxWallPreviewPlayerView(url: url)
+        if shouldUsePreview, let url = item.previewURL {
+            FluxWallPreviewPlayerView(url: url, isPlaying: isPlaying)
                 .overlay {
                     Color.black.opacity(0.08)
                 }

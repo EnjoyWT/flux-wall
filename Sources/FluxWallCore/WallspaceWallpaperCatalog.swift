@@ -82,8 +82,7 @@ public struct WallspaceWallpaperCatalog: Equatable, Sendable {
 
 public final class WallspaceCacheCatalogLoader {
     public static var defaultCacheRoot: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Caches/Wallspace", isDirectory: true)
+        FluxWallCachePaths.root
     }
 
     private let cacheRoot: URL
@@ -143,7 +142,7 @@ public final class WallspaceCacheCatalogLoader {
         )
     }
 
-    private func loadCachedHomeResponse() -> WallspaceHomeResponse? {
+    func loadCachedHomeResponse() -> WallspaceHomeResponse? {
         let apiCacheURL = cacheRoot.appendingPathComponent("api_cache.json")
         guard let data = try? Data(contentsOf: apiCacheURL),
               let cache = try? JSONDecoder().decode([String: WallspaceCacheEntry].self, from: data),
@@ -276,7 +275,7 @@ public final class WallspaceCacheCatalogLoader {
     }
 }
 
-public struct WallspaceCacheEntry: Decodable, Sendable {
+public struct WallspaceCacheEntry: Codable, Sendable {
     public let data: String
 
     public init(data: String) {
@@ -284,7 +283,7 @@ public struct WallspaceCacheEntry: Decodable, Sendable {
     }
 }
 
-public struct WallspaceHomeResponse: Decodable, Sendable {
+public struct WallspaceHomeResponse: Codable, Sendable {
     public let heroCarousel: WallspaceSectionResponse?
     public let trending: WallspaceSectionResponse?
     public let editorsPick: WallspaceSectionResponse?
@@ -306,7 +305,7 @@ public struct WallspaceHomeResponse: Decodable, Sendable {
     }
 }
 
-public struct WallspaceSectionResponse: Decodable, Sendable {
+public struct WallspaceSectionResponse: Codable, Sendable {
     public let title: String?
     public let subtitle: String?
     public let data: [WallspaceWallpaperRecord]
@@ -318,7 +317,7 @@ public struct WallspaceSectionResponse: Decodable, Sendable {
     }
 }
 
-public struct WallspaceWallpaperRecord: Decodable, Sendable {
+public struct WallspaceWallpaperRecord: Codable, Sendable {
     public let key: Int64
     public let title: String
     public let downloads: Int?

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FluxWallPreviewPlayerView: NSViewRepresentable {
     let url: URL
+    var isPlaying = true
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -16,7 +17,7 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: PlayerContainerView, context: Context) {
-        context.coordinator.play(url: url, in: nsView)
+        context.coordinator.play(url: url, isPlaying: isPlaying, in: nsView)
     }
 
     static func dismantleNSView(_ nsView: PlayerContainerView, coordinator: Coordinator) {
@@ -59,13 +60,15 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
             view.playerLayer.player = player
             player.isMuted = true
             player.actionAtItemEnd = .none
+            player.automaticallyWaitsToMinimizeStalling = false
         }
 
-        func play(url: URL, in view: PlayerContainerView) {
+        func play(url: URL, isPlaying: Bool, in view: PlayerContainerView) {
             if currentURL != url {
                 currentURL = url
                 removeEndObserver()
                 let item = AVPlayerItem(url: url)
+                item.preferredForwardBufferDuration = 6
                 player.replaceCurrentItem(with: item)
                 endObserver = NotificationCenter.default.addObserver(
                     forName: .AVPlayerItemDidPlayToEndTime,
@@ -80,7 +83,12 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
             if view.playerLayer.player == nil {
                 view.playerLayer.player = player
             }
-            player.play()
+
+            if isPlaying {
+                player.playImmediately(atRate: 1)
+            } else {
+                player.pause()
+            }
         }
 
         func stop() {

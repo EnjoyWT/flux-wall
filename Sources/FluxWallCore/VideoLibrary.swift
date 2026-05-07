@@ -1,8 +1,16 @@
 import Foundation
 
+public enum FluxWallCachePaths {
+    public static let root = URL(fileURLWithPath: NSHomeDirectory())
+        .appendingPathComponent("Library/Caches/FluxWall", isDirectory: true)
+
+    public static let videosRoot = root.appendingPathComponent("videos", isDirectory: true)
+    public static let previewDirectory = videosRoot.appendingPathComponent("preview", isDirectory: true)
+    public static let previewHDDirectory = videosRoot.appendingPathComponent("previewhd", isDirectory: true)
+}
+
 public enum VideoLibrary {
-    public static let defaultWallspaceCache = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("Library/Caches/Wallspace/videos/previewhd", isDirectory: true)
+    public static let defaultFluxWallCache = FluxWallCachePaths.previewHDDirectory
 
     public static func defaultVideoDirectory(
         environment: [String: String] = ProcessInfo.processInfo.environment
@@ -10,7 +18,7 @@ public enum VideoLibrary {
         guard let override = environment["FLUXWALL_VIDEO_DIR"],
               !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
-            return defaultWallspaceCache
+            return defaultFluxWallCache
         }
 
         return URL(

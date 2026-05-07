@@ -32,7 +32,7 @@ let package = Package(
         ),
         .testTarget(
             name: "FluxWallTests",
-            dependencies: ["FluxWallCore"]
+            dependencies: ["FluxWallCore", "FluxWallApp"]
         )
     ]
 )

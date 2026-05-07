@@ -3,6 +3,10 @@ import XCTest
 
 @MainActor
 final class WallspaceWallpaperCatalogTests: XCTestCase {
+    func testDefaultCacheRootUsesFluxWallCachePath() {
+        XCTAssertTrue(WallspaceCacheCatalogLoader.defaultCacheRoot.path.hasSuffix("/Library/Caches/FluxWall"))
+    }
+
     func testLoadsHomeSectionsFromCachedHomeResponse() throws {
         let cacheRoot = try makeCacheRoot()
         try makeDirectory(cacheRoot.appendingPathComponent("images/posters", isDirectory: true))

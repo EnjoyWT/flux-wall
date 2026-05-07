@@ -1,0 +1,33 @@
+import XCTest
+@testable import FluxWallApp
+
+final class HeroCarouselPresentationTests: XCTestCase {
+    func testPreviewIndicesKeepCurrentAndAdjacentSlidesWarm() {
+        XCTAssertEqual(HeroCarouselPresentation.previewIndices(currentIndex: 2, itemCount: 5), Set([1, 2, 3]))
+        XCTAssertEqual(HeroCarouselPresentation.previewIndices(currentIndex: 0, itemCount: 4), Set([0, 1, 3]))
+        XCTAssertEqual(HeroCarouselPresentation.previewIndices(currentIndex: 0, itemCount: 1), Set([0]))
+    }
+
+    func testThumbnailOverlayClearsForSelectedOrHoveredCards() {
+        XCTAssertEqual(HeroCarouselPresentation.thumbnailOverlayOpacity(isSelected: false, isHovered: false), 0.34, accuracy: 0.001)
+        XCTAssertEqual(HeroCarouselPresentation.thumbnailOverlayOpacity(isSelected: true, isHovered: false), 0, accuracy: 0.001)
+        XCTAssertEqual(HeroCarouselPresentation.thumbnailOverlayOpacity(isSelected: false, isHovered: true), 0, accuracy: 0.001)
+    }
+
+    func testHomeHeroUsesLocalScrollGeometryWithoutHorizontalZoom() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains(".coordinateSpace(name: Self.scrollCoordinateSpaceName)"))
+        XCTAssertTrue(source.contains("geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY"))
+        XCTAssertTrue(source.contains(".scaleEffect(x: 1, y: verticalScale, anchor: .top)"))
+        XCTAssertFalse(source.contains("geo.frame(in: .global).minY"))
+    }
+
+    private func fluxWallControlRootViewSourceURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/FluxWallApp/FluxWallControlRootView.swift")
+    }
+}

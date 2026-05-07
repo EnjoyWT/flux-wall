@@ -3,8 +3,8 @@ import XCTest
 
 final class FluxWallVisualDesignTests: XCTestCase {
     func testImmersiveWindowUsesHeroScaleLayout() {
-        XCTAssertGreaterThanOrEqual(FluxWallVisualDesign.windowSize.width, 1280)
-        XCTAssertGreaterThanOrEqual(FluxWallVisualDesign.windowSize.height, 760)
+        XCTAssertEqual(FluxWallVisualDesign.windowSize.width, 1400, accuracy: 0.001)
+        XCTAssertEqual(FluxWallVisualDesign.windowSize.height, 946, accuracy: 0.001)
         XCTAssertEqual(FluxWallVisualDesign.heroAspectRatio, 16.0 / 9.0, accuracy: 0.001)
     }
 

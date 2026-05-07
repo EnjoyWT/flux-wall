@@ -26,4 +26,10 @@ final class VideoLibraryTests: XCTestCase {
 
         XCTAssertEqual(directory.path, path)
     }
+
+    func testDefaultVideoDirectoryUsesFluxWallCachePath() {
+        let directory = VideoLibrary.defaultVideoDirectory(environment: [:])
+
+        XCTAssertTrue(directory.path.hasSuffix("/Library/Caches/FluxWall/videos/previewhd"))
+    }
 }

@@ -6,14 +6,14 @@ FluxWall is a native macOS desktop video wallpaper app built for learning and lo
 
 - Desktop video wallpaper only.
 - Immediate lock-screen wallpaper integration is not implemented yet.
-- Home uses the live Wallspace API and downloads preview videos on demand before applying them as wallpapers.
+- Home uses the live Wallspace API, stores mirrored metadata in FluxWall's own cache, and downloads preview videos on demand before applying them as wallpapers.
 - No account system, updater, or StoreKit.
 - No private API in the default implementation.
 
 The default video folder is:
 
 ```text
-~/Library/Caches/Wallspace/videos/previewhd
+~/Library/Caches/FluxWall/videos/previewhd
 ```
 
 For focused loop testing, point the app at a custom directory:
@@ -113,7 +113,7 @@ ps -p <pid> -o pid,%cpu,rss,command
 - `WallspaceAPIService` requests the live Wallspace home feed from Supabase Functions.
 - `WallspaceRemoteCatalogLoader` maps the home feed into the existing UI catalog model.
 - `RemoteWallpaperPreparationService` downloads a remote preview video into the local cache before the wallpaper engine applies it.
-- `WallspaceCacheCatalogLoader` reads cached Wallspace metadata, posters, and preview video locations.
+- `WallspaceCacheCatalogLoader` reads FluxWall-cached home metadata, posters, and preview video locations.
 - `FavoriteWallpaperStore` persists saved wallpaper ids for Library.
 - `VideoLibrary` scans local MP4 files.
 

@@ -78,7 +78,7 @@
     NSString *override = NSProcessInfo.processInfo.environment[@"FLUXWALL_VIDEO_DIR"];
     NSString *directory = override.length > 0
         ? override.stringByExpandingTildeInPath
-        : [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/Wallspace/videos/previewhd"];
+        : [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/FluxWall/videos/previewhd"];
 
     NSDirectoryEnumerator<NSURL *> *enumerator = [NSFileManager.defaultManager enumeratorAtURL:[NSURL fileURLWithPath:directory isDirectory:YES]
                                                                     includingPropertiesForKeys:@[NSURLIsRegularFileKey]
