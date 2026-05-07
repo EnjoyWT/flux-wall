@@ -1,6 +1,6 @@
 import Foundation
 
-public struct WallspaceWallpaperItem: Identifiable, Equatable {
+public struct WallspaceWallpaperItem: Identifiable, Equatable, Sendable {
     public let id: String
     public let title: String
     public let creator: String?
@@ -43,7 +43,7 @@ public struct WallspaceWallpaperItem: Identifiable, Equatable {
     }
 }
 
-public struct WallspaceWallpaperSection: Equatable {
+public struct WallspaceWallpaperSection: Equatable, Sendable {
     public let title: String
     public let subtitle: String?
     public let items: [WallspaceWallpaperItem]
@@ -55,7 +55,7 @@ public struct WallspaceWallpaperSection: Equatable {
     }
 }
 
-public struct WallspaceWallpaperCatalog: Equatable {
+public struct WallspaceWallpaperCatalog: Equatable, Sendable {
     public let cacheRoot: URL
     public let heroCarousel: WallspaceWallpaperSection
     public let trending: WallspaceWallpaperSection
@@ -88,10 +88,16 @@ public final class WallspaceCacheCatalogLoader {
 
     private let cacheRoot: URL
     private let fileManager: FileManager
+    private let customItemsProvider: @MainActor () -> [WallspaceWallpaperItem]
 
-    public init(cacheRoot: URL = WallspaceCacheCatalogLoader.defaultCacheRoot, fileManager: FileManager = .default) {
+    public init(
+        cacheRoot: URL = WallspaceCacheCatalogLoader.defaultCacheRoot,
+        fileManager: FileManager = .default,
+        customItemsProvider: @escaping @MainActor () -> [WallspaceWallpaperItem] = { CustomVideoManager.shared.loadCustomVideos() }
+    ) {
         self.cacheRoot = cacheRoot
         self.fileManager = fileManager
+        self.customItemsProvider = customItemsProvider
     }
 
     @MainActor
@@ -125,7 +131,7 @@ public final class WallspaceCacheCatalogLoader {
             heroCarousel: hero,
             trending: trending,
             editorsPick: editors,
-            custom: WallspaceWallpaperSection(title: "Custom Videos", items: CustomVideoManager.shared.loadCustomVideos())
+            custom: WallspaceWallpaperSection(title: "Custom Videos", items: customItemsProvider())
         )
     }
 
@@ -198,7 +204,7 @@ public final class WallspaceCacheCatalogLoader {
             heroCarousel: WallspaceWallpaperSection(title: "Local Videos", items: items),
             trending: WallspaceWallpaperSection(title: "Latest Collection", items: []),
             editorsPick: WallspaceWallpaperSection(title: "Wallspace Picks", items: []),
-            custom: WallspaceWallpaperSection(title: "Custom Videos", items: CustomVideoManager.shared.loadCustomVideos())
+            custom: WallspaceWallpaperSection(title: "Custom Videos", items: customItemsProvider())
         )
     }
 
@@ -270,14 +276,28 @@ public final class WallspaceCacheCatalogLoader {
     }
 }
 
-private struct WallspaceCacheEntry: Decodable {
-    let data: String
+public struct WallspaceCacheEntry: Decodable, Sendable {
+    public let data: String
+
+    public init(data: String) {
+        self.data = data
+    }
 }
 
-private struct WallspaceHomeResponse: Decodable {
-    let heroCarousel: WallspaceSectionResponse?
-    let trending: WallspaceSectionResponse?
-    let editorsPick: WallspaceSectionResponse?
+public struct WallspaceHomeResponse: Decodable, Sendable {
+    public let heroCarousel: WallspaceSectionResponse?
+    public let trending: WallspaceSectionResponse?
+    public let editorsPick: WallspaceSectionResponse?
+
+    public init(
+        heroCarousel: WallspaceSectionResponse?,
+        trending: WallspaceSectionResponse?,
+        editorsPick: WallspaceSectionResponse?
+    ) {
+        self.heroCarousel = heroCarousel
+        self.trending = trending
+        self.editorsPick = editorsPick
+    }
 
     enum CodingKeys: String, CodingKey {
         case heroCarousel = "hero_carousel"
@@ -286,23 +306,53 @@ private struct WallspaceHomeResponse: Decodable {
     }
 }
 
-private struct WallspaceSectionResponse: Decodable {
-    let title: String?
-    let subtitle: String?
-    let data: [WallspaceWallpaperRecord]
+public struct WallspaceSectionResponse: Decodable, Sendable {
+    public let title: String?
+    public let subtitle: String?
+    public let data: [WallspaceWallpaperRecord]
+
+    public init(title: String?, subtitle: String?, data: [WallspaceWallpaperRecord]) {
+        self.title = title
+        self.subtitle = subtitle
+        self.data = data
+    }
 }
 
-private struct WallspaceWallpaperRecord: Decodable {
-    let key: Int64
-    let title: String
-    let downloads: Int?
-    let creator: String?
-    let likes: Int?
-    let resolutionWidth: Int?
-    let resolutionHeight: Int?
-    let fileSize: Int?
-    let durationSeconds: Int?
-    let isPro: Bool?
+public struct WallspaceWallpaperRecord: Decodable, Sendable {
+    public let key: Int64
+    public let title: String
+    public let downloads: Int?
+    public let creator: String?
+    public let likes: Int?
+    public let resolutionWidth: Int?
+    public let resolutionHeight: Int?
+    public let fileSize: Int?
+    public let durationSeconds: Int?
+    public let isPro: Bool?
+
+    public init(
+        key: Int64,
+        title: String,
+        downloads: Int?,
+        creator: String?,
+        likes: Int?,
+        resolutionWidth: Int?,
+        resolutionHeight: Int?,
+        fileSize: Int?,
+        durationSeconds: Int?,
+        isPro: Bool?
+    ) {
+        self.key = key
+        self.title = title
+        self.downloads = downloads
+        self.creator = creator
+        self.likes = likes
+        self.resolutionWidth = resolutionWidth
+        self.resolutionHeight = resolutionHeight
+        self.fileSize = fileSize
+        self.durationSeconds = durationSeconds
+        self.isPro = isPro
+    }
 
     enum CodingKeys: String, CodingKey {
         case key

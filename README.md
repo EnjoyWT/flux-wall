@@ -6,7 +6,8 @@ FluxWall is a native macOS desktop video wallpaper app built for learning and lo
 
 - Desktop video wallpaper only.
 - Immediate lock-screen wallpaper integration is not implemented yet.
-- No network API, account system, updater, or StoreKit.
+- Home uses the live Wallspace API and downloads preview videos on demand before applying them as wallpapers.
+- No account system, updater, or StoreKit.
 - No private API in the default implementation.
 
 The default video folder is:
@@ -58,6 +59,26 @@ The bundle is unsigned and intended for local learning. If macOS blocks opening 
 open /Users/sh/Desktop/sidework/flux-wall/dist/FluxWall.app
 ```
 
+## Build Signed Distribution Bundles
+
+Use the root packaging script to build, sign, verify, and zip both the app and screen saver bundle with the configured Developer ID certificate:
+
+```bash
+cd /Users/sh/Desktop/sidework/flux-wall
+bash package_signed_distribution.sh
+```
+
+Generated distribution artifacts:
+
+```text
+dist/FluxWall.app
+dist/FluxWallSaver.saver
+dist/FluxWall-signed.zip
+dist/FluxWallSaver-signed.zip
+```
+
+This path signs with Developer ID and adds a trusted timestamp, but it does not notarize the bundles. On colleague machines, macOS may still require a first-launch manual override in Privacy & Security.
+
 ## Verification
 
 ```bash
@@ -89,6 +110,9 @@ ps -p <pid> -o pid,%cpu,rss,command
 - `FluxWallAppDelegate` owns the AppKit status item, menu actions, and control-center window.
 - `FluxWallControlWindowController` hosts the SwiftUI control center.
 - `FluxWallControlRootView` provides Home, Library, shared preview detail, and Settings.
+- `WallspaceAPIService` requests the live Wallspace home feed from Supabase Functions.
+- `WallspaceRemoteCatalogLoader` maps the home feed into the existing UI catalog model.
+- `RemoteWallpaperPreparationService` downloads a remote preview video into the local cache before the wallpaper engine applies it.
 - `WallspaceCacheCatalogLoader` reads cached Wallspace metadata, posters, and preview video locations.
 - `FavoriteWallpaperStore` persists saved wallpaper ids for Library.
 - `VideoLibrary` scans local MP4 files.

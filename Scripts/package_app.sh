@@ -9,6 +9,10 @@ contents_dir="$app_dir/Contents"
 macos_dir="$contents_dir/MacOS"
 resources_dir="$contents_dir/Resources"
 binary_path="${FLUXWALL_BINARY:-$repo_root/.build/release/$app_name}"
+icon_build_script="$repo_root/Scripts/build_app_icon.sh"
+icon_source="$repo_root/Resources/AppIcon/FluxWall.icns"
+
+bash "$icon_build_script"
 
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
     swift build -c release --package-path "$repo_root"
@@ -23,6 +27,7 @@ rm -rf "$app_dir"
 mkdir -p "$macos_dir" "$resources_dir"
 
 cp "$binary_path" "$macos_dir/$app_name"
+cp "$icon_source" "$resources_dir/FluxWall.icns"
 chmod +x "$macos_dir/$app_name"
 
 cat > "$contents_dir/Info.plist" <<'PLIST'
@@ -35,6 +40,8 @@ cat > "$contents_dir/Info.plist" <<'PLIST'
     <key>CFBundleDisplayName</key>
     <string>FluxWall</string>
     <key>CFBundleExecutable</key>
+    <string>FluxWall</string>
+    <key>CFBundleIconFile</key>
     <string>FluxWall</string>
     <key>CFBundleIdentifier</key>
     <string>local.fluxwall.app</string>

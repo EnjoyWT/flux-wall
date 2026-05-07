@@ -50,6 +50,8 @@ targets:
     platform: macOS
     sources:
       - path: Sources/FluxWallApp
+    resources:
+      - path: Resources/AppIcon/FluxWall.icns
     dependencies:
       - target: FluxWallCore
         embed: true

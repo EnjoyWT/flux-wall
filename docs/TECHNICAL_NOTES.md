@@ -39,3 +39,11 @@ The likely desktop-wallpaper mechanism is a static desktop background plus deskt
 - The app is unsigned unless you sign the generated bundle yourself.
 - The desktop runtime still scans the Wallspace `previewhd` cache folder by default.
 - The SwiftUI browser can preview cached Wallspace `previewhd`, `preview`, or root video files, and applies one only when the user clicks Set as Wallpaper.
+
+## Build Guardrails
+
+- The Xcode project is generated from [project.yml](/Users/sh/Desktop/sidework/flux-wall/project.yml). Adding new Swift files on disk is not enough if the checked-in `FluxWall.xcodeproj` is stale.
+- A recent failure mode was `Cannot find type 'WallspaceRemoteCatalogLoader' in scope` even though the source file existed. The real cause was that `WallspaceRemoteCatalog.swift` and `RemoteWallpaperPreparation.swift` were not present in the stale Xcode project target graph.
+- After any change that adds, removes, renames, or relocates source/resource files, regenerate the project with `xcodegen generate`.
+- After regenerating, verify the same class of failure is not back with `xcodebuild -project FluxWall.xcodeproj -scheme FluxWall -configuration Debug -sdk macosx build CODE_SIGNING_ALLOWED=NO`.
+- Treat project-regeneration and Xcode build verification as mandatory follow-up checks for every future file-layout change in this repo.

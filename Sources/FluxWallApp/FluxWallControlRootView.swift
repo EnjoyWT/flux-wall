@@ -12,30 +12,31 @@ final class WallpaperCatalogStore: ObservableObject {
     }
 
     @Published private(set) var catalog: WallspaceWallpaperCatalog?
+    @Published private(set) var isLoading = false
     @Published private(set) var stats = CacheStats()
     @Published private(set) var lastLoadError: String?
+    @Published private(set) var lastApplyError: String?
+    @Published private(set) var applyingWallpaperIDs: Set<String> = []
 
-    private let loader: WallspaceCacheCatalogLoader
+    private let remoteLoader: WallspaceRemoteCatalogLoader
+    private let cacheInspector: WallspaceCacheCatalogLoader
+    private let wallpaperPreparationService: RemoteWallpaperPreparationService
 
-    init(loader: WallspaceCacheCatalogLoader = WallspaceCacheCatalogLoader()) {
-        self.loader = loader
+    init(
+        remoteLoader: WallspaceRemoteCatalogLoader = WallspaceRemoteCatalogLoader(),
+        cacheInspector: WallspaceCacheCatalogLoader = WallspaceCacheCatalogLoader(),
+        wallpaperPreparationService: RemoteWallpaperPreparationService = RemoteWallpaperPreparationService()
+    ) {
+        self.remoteLoader = remoteLoader
+        self.cacheInspector = cacheInspector
+        self.wallpaperPreparationService = wallpaperPreparationService
         reload()
     }
 
     func reload() {
-        do {
-            catalog = try loader.load()
-            lastLoadError = nil
-        } catch {
-            lastLoadError = error.localizedDescription
+        Task {
+            await loadCatalog()
         }
-
-        let cacheStats = loader.cacheStats()
-        stats = CacheStats(
-            posters: cacheStats.posters,
-            previews: cacheStats.previews,
-            previewHD: cacheStats.previewHD
-        )
     }
 
     func importVideo(from url: URL) {
@@ -45,6 +46,52 @@ final class WallpaperCatalogStore: ObservableObject {
         } catch {
             lastLoadError = "Failed to import video: \(error.localizedDescription)"
         }
+    }
+
+    func applyWallpaper(item: WallspaceWallpaperItem, runtime: FluxWallRuntime, onRuntimeAction: @escaping () -> Void) async {
+        guard !applyingWallpaperIDs.contains(item.id) else {
+            return
+        }
+
+        applyingWallpaperIDs.insert(item.id)
+        lastApplyError = nil
+        defer {
+            applyingWallpaperIDs.remove(item.id)
+            refreshStats()
+        }
+
+        do {
+            let localURL = try await wallpaperPreparationService.prepareVideo(for: item)
+            runtime.selectVideo(localURL)
+            onRuntimeAction()
+        } catch {
+            lastApplyError = "Failed to set wallpaper: \(error.localizedDescription)"
+        }
+    }
+
+    private func loadCatalog() async {
+        isLoading = true
+        defer {
+            isLoading = false
+            refreshStats()
+        }
+
+        do {
+            catalog = try await remoteLoader.load()
+            lastLoadError = nil
+        } catch {
+            catalog = nil
+            lastLoadError = error.localizedDescription
+        }
+    }
+
+    private func refreshStats() {
+        let cacheStats = cacheInspector.cacheStats()
+        stats = CacheStats(
+            posters: cacheStats.posters,
+            previews: cacheStats.previews,
+            previewHD: cacheStats.previewHD
+        )
     }
 }
 
@@ -66,6 +113,7 @@ struct FluxWallControlRootView: View {
                 WallpaperDetailView(
                     item: detailItem,
                     runtime: runtime,
+                    catalogStore: catalogStore,
                     favoritesStore: favoritesStore,
                     onBack: {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
@@ -147,6 +195,9 @@ struct FluxWallControlRootView: View {
         case .home:
             HomeWallpaperView(
                 catalog: catalogStore.catalog,
+                isLoading: catalogStore.isLoading,
+                loadError: catalogStore.lastLoadError,
+                retry: catalogStore.reload,
                 favoritesStore: favoritesStore,
                 openDetail: { detailItem = $0 }
             )
@@ -297,6 +348,9 @@ private struct TopNavigationButton: View {
 
 private struct HomeWallpaperView: View {
     let catalog: WallspaceWallpaperCatalog?
+    let isLoading: Bool
+    let loadError: String?
+    let retry: () -> Void
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let openDetail: (WallspaceWallpaperItem) -> Void
 
@@ -305,54 +359,61 @@ private struct HomeWallpaperView: View {
 
     var body: some View {
         GeometryReader { outerGeo in
-            ScrollView {
-                VStack(spacing: 0) {
-                    // Apple TV Style Hero Carousel (9/10 height) with Scale Effect
-                    if let items = catalog?.heroCarousel.items, !items.isEmpty {
-                        GeometryReader { geo in
-                            let scrollOffset = geo.frame(in: .global).minY
-                            let scale = scrollOffset > 0 ? 1 + (scrollOffset / 1000) : 1.0
+            Group {
+                if isLoading && catalog == nil {
+                    loadingState
+                } else if let loadError, catalog == nil {
+                    HomeErrorState(message: loadError, retry: retry)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            if let items = catalog?.heroCarousel.items, !items.isEmpty {
+                                GeometryReader { geo in
+                                    let scrollOffset = geo.frame(in: .global).minY
+                                    let scale = scrollOffset > 0 ? 1 + (scrollOffset / 1000) : 1.0
 
-                            ZStack(alignment: .bottom) {
-                                HeroCarouselView(
-                                    items: items,
-                                    currentIndex: $featuredIndex,
-                                    favoritesStore: favoritesStore,
-                                    openDetail: openDetail
-                                )
-                                .scaleEffect(scale)
-                                .offset(y: scrollOffset > 0 ? -scrollOffset : 0)
+                                    ZStack(alignment: .bottom) {
+                                        HeroCarouselView(
+                                            items: items,
+                                            currentIndex: $featuredIndex,
+                                            favoritesStore: favoritesStore,
+                                            openDetail: openDetail
+                                        )
+                                        .scaleEffect(scale)
+                                        .offset(y: scrollOffset > 0 ? -scrollOffset : 0)
 
-                                CarouselThumbnails(
-                                    items: items,
-                                    currentIndex: $featuredIndex
-                                )
-                                .offset(y: 0) // 回到正轨
-                                .zIndex(2)
+                                        CarouselThumbnails(
+                                            items: items,
+                                            currentIndex: $featuredIndex
+                                        )
+                                        .offset(y: 0)
+                                        .zIndex(2)
+                                    }
+                                    .frame(width: geo.size.width, height: geo.size.height)
+                                }
+                                .frame(height: outerGeo.size.height * 0.9)
+                                .zIndex(1)
                             }
-                            .frame(width: geo.size.width, height: geo.size.height)
-                        }
-                        .frame(height: outerGeo.size.height * 0.9)
-                        .zIndex(1) // 确保轮播图在底层
-                    }
 
-                    VStack(spacing: 48) {
-                        if let catalog {
-                            WallpaperSectionRow(
-                                section: catalog.trending,
-                                favoritesStore: favoritesStore,
-                                openDetail: openDetail
-                            )
-                            .padding(.top, 48) // 拉开下方白区的间距
+                            VStack(spacing: 48) {
+                                if let catalog {
+                                    WallpaperSectionRow(
+                                        section: catalog.trending,
+                                        favoritesStore: favoritesStore,
+                                        openDetail: openDetail
+                                    )
+                                    .padding(.top, 48)
 
-                            WallpaperSectionRow(
-                                section: catalog.editorsPick,
-                                favoritesStore: favoritesStore,
-                                openDetail: openDetail
-                            )
+                                    WallpaperSectionRow(
+                                        section: catalog.editorsPick,
+                                        favoritesStore: favoritesStore,
+                                        openDetail: openDetail
+                                    )
+                                }
+                            }
+                            .padding(.bottom, 100)
                         }
                     }
-                    .padding(.bottom, 100)
                 }
             }
             .ignoresSafeArea()
@@ -364,6 +425,50 @@ private struct HomeWallpaperView: View {
                 featuredIndex = (featuredIndex + 1) % count
             }
         }
+    }
+
+    private var loadingState: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+            Text("Loading wallpapers...")
+                .font(.system(size: 16, weight: .semibold))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct HomeErrorState: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+
+            VStack(spacing: 6) {
+                Text("Failed to load Home")
+                    .font(.system(size: 20, weight: .bold))
+                Text(message)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+            }
+
+            Button(action: retry) {
+                Text("Retry")
+                    .font(.system(size: 14, weight: .bold))
+                    .padding(.horizontal, 18)
+                    .frame(height: 40)
+            }
+            .buttonStyle(.plain)
+            .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .foregroundStyle(.black)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(48)
     }
 }
 
@@ -697,6 +802,7 @@ private struct LibraryWallpaperView: View {
 private struct WallpaperDetailView: View {
     let item: WallspaceWallpaperItem
     @ObservedObject var runtime: FluxWallRuntime
+    @ObservedObject var catalogStore: WallpaperCatalogStore
     @ObservedObject var favoritesStore: FavoriteWallpaperStore
     let onBack: () -> Void
     let onRuntimeAction: () -> Void
@@ -725,6 +831,12 @@ private struct WallpaperDetailView: View {
                         Text(item.title)
                             .font(.system(size: 32, weight: .bold))
                         MetadataLine(item: item)
+                        if let lastApplyError = catalogStore.lastApplyError {
+                            Text(lastApplyError)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.72))
+                                .padding(.top, 4)
+                        }
                     }
 
                     Spacer()
@@ -747,15 +859,17 @@ private struct WallpaperDetailView: View {
             .offset(y: -10)
 
             Button {
-                guard let url = item.previewURL else {
-                    return
+                Task {
+                    await catalogStore.applyWallpaper(
+                        item: item,
+                        runtime: runtime,
+                        onRuntimeAction: onRuntimeAction
+                    )
                 }
-                runtime.selectVideo(url)
-                onRuntimeAction()
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "desktopcomputer")
-                    Text("Set as Wallpaper")
+                    Image(systemName: catalogStore.applyingWallpaperIDs.contains(item.id) ? "arrow.down.circle" : "desktopcomputer")
+                    Text(catalogStore.applyingWallpaperIDs.contains(item.id) ? "Applying..." : "Set as Wallpaper")
                 }
                 .font(.system(size: 15, weight: .bold))
                 .padding(.horizontal, 24)
@@ -764,7 +878,7 @@ private struct WallpaperDetailView: View {
             .buttonStyle(.plain)
             .background(item.previewURL == nil ? .gray.opacity(0.3) : .white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .foregroundStyle(item.previewURL == nil ? .white.opacity(0.5) : .black)
-            .disabled(item.previewURL == nil)
+            .disabled(item.previewURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
             .offset(y: -10)
             .padding(.trailing, 10)
         }
@@ -1129,17 +1243,28 @@ private struct PosterImageView: View {
     let url: URL?
 
     var body: some View {
-        ZStack {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
+        Group {
+            if let url, !url.isFileURL {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    default:
+                        placeholder
+                    }
+                }
             } else {
-                Rectangle()
-                    .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
-                Image(systemName: "photo.on.rectangle")
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.38))
+                ZStack {
+                    if let image {
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        placeholder
+                    }
+                }
             }
         }
         .clipped()
@@ -1150,6 +1275,16 @@ private struct PosterImageView: View {
             return nil
         }
         return NSImage(contentsOf: url)
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            Rectangle()
+                .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
+            Image(systemName: "photo.on.rectangle")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.38))
+        }
     }
 }
 

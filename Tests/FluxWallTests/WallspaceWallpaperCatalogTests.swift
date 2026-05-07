@@ -29,7 +29,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
             ]
         )
 
-        let catalog = try WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load()
+        let catalog = try WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }).load()
 
         XCTAssertEqual(catalog.heroCarousel.items.map(\.id), ["111"])
         XCTAssertEqual(catalog.heroCarousel.items.first?.title, "Hero Motion")
@@ -54,7 +54,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
             ]
         )
 
-        let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load().heroCarousel.items.first)
+        let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }).load().heroCarousel.items.first)
 
         XCTAssertEqual(item.posterURL?.lastPathComponent, "444.webp")
     }
@@ -70,7 +70,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
             ]
         )
 
-        let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load().heroCarousel.items.first)
+        let item = try XCTUnwrap(WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }).load().heroCarousel.items.first)
 
         XCTAssertNil(item.posterURL)
     }
@@ -81,7 +81,7 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         try Data("{".utf8).write(to: cacheRoot.appendingPathComponent("api_cache.json"))
         try Data().write(to: cacheRoot.appendingPathComponent("videos/previewhd/123456.mp4"))
 
-        let catalog = try WallspaceCacheCatalogLoader(cacheRoot: cacheRoot).load()
+        let catalog = try WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }).load()
 
         XCTAssertEqual(catalog.heroCarousel.title, "Local Videos")
         XCTAssertEqual(catalog.heroCarousel.items.map(\.id), ["123456"])
