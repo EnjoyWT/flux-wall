@@ -1,26 +1,28 @@
-# Flux Wall Wallspace List Listing Design
+# Flux Wall Wallspace Explore Listing Design
 
 ## Goal
 
-Add Wallspace-style browse modules that show a small preview set on Home and open dedicated paginated list pages for full browsing.
+Add a Wallspace-style `Explore` surface that mirrors the upstream module structure and opens dedicated paginated list pages for full browsing.
 
 This version must support:
 
-- `Latest Wallpapers` preview on Home with 8 items.
-- `Most Popular Wallpapers` preview on Home with 8 items.
-- `Categories` preview on Home as category cards.
+- `Latest Wallpapers` in `Explore` with 8 items.
+- `Categories` in `Explore` as category cards.
+- `Most Popular Wallpapers` in `Explore` with 8 items.
 - Tapping the chevron on `Latest Wallpapers` or `Most Popular Wallpapers` to open a dedicated list page.
 - Tapping a category card to open a dedicated category list page.
 - Pagination with automatic load-on-scroll and a bottom `Load More` retry path when automatic loading fails.
 
 ## Product Model
 
-The browsing experience has two layers:
+The `Explore` browsing experience has two layers:
 
-- `Preview surfaces`: small, fixed-size modules on Home.
+- `Preview surfaces`: fixed-size modules in `Explore`.
 - `Listing surfaces`: dedicated full-list pages for latest, popular, and category browsing.
 
-Home remains a discovery surface. It does not expand a module in place. Full browsing always happens in a separate list page.
+`Explore` remains a browse surface. It does not expand a module in place. Full browsing always happens in a separate list page.
+
+`Home` is out of scope for this change and should not be restructured as part of this work.
 
 The three list targets are:
 
@@ -36,14 +38,14 @@ This feature should reuse the live Wallspace endpoints directly instead of inven
 
 Required endpoint mapping:
 
-- Home latest preview: `get-wallpapers?mode=recent&limit=8&page=1`
-- Home popular preview: `get-wallpapers?mode=download&limit=8&page=1`
-- Home categories preview: `get-categories`
+- Explore latest module: `get-wallpapers?mode=recent&limit=8&page=1`
+- Explore categories module: `get-categories`
+- Explore popular module: `get-wallpapers?mode=download&limit=8&page=1`
 - Latest list page: `get-wallpapers?mode=recent&limit=8&page={n}`
 - Popular list page: `get-wallpapers?mode=download&limit=8&page={n}`
 - Category list page: `get-wallpapers-by-category?category={id}&limit=8&page={n}&sort_by=latest`
 
-`get-home-page` is not the primary source for these modules because its current section model does not match the desired `Latest / Popular / Categories` structure closely enough.
+`get-home-page` is not used for this feature. This work should copy the upstream `Explore` behavior directly from the listing and category endpoints.
 
 ## Pagination Contract
 
@@ -65,13 +67,13 @@ It must not rely on `total_pages` or `total` to decide whether more data exists.
 
 ## UI Behavior
 
-### Home
+### Explore
 
-Home shows three modules in this order:
+`Explore` shows three modules in this order:
 
 1. `Latest Wallpapers`
-2. `Most Popular Wallpapers`
-3. `Categories`
+2. `Categories`
+3. `Most Popular Wallpapers`
 
 `Latest Wallpapers`:
 
@@ -79,19 +81,19 @@ Home shows three modules in this order:
 - Shows a title, subtitle, and a right-side chevron button.
 - Clicking the title area or chevron opens the latest list page.
 
+`Categories`:
+
+- Loads the category list.
+- Shows category poster cards using `wallpaper_key` as the preview poster source.
+- Clicking a category card opens that category list page.
+
 `Most Popular Wallpapers`:
 
 - Loads 8 popular wallpapers.
 - Shows a title, subtitle, and a right-side chevron button.
 - Clicking the title area or chevron opens the popular list page.
 
-`Categories`:
-
-- Loads the category list.
-- Shows category poster cards.
-- Clicking a category card opens that category list page.
-
-Home preview modules never paginate in place.
+`Explore` preview modules never paginate in place.
 
 ### Listing Page
 
@@ -109,7 +111,7 @@ List page titles:
 - `Most Popular Wallpapers`
 - Category name for category pages
 
-The listing page owns its own state and always performs its own first-page request after navigation. It does not inherit the Home preview data as its first page.
+The listing page owns its own state and always performs its own first-page request after navigation. It does not inherit the `Explore` preview data as its first page.
 
 This intentionally trades one extra request for a simpler state model and cleaner testability.
 
@@ -127,11 +129,11 @@ Repeated scroll events must not start duplicate next-page requests.
 
 ## State Model
 
-Preview modules and list pages should not share mutable pagination state.
+`Explore` preview modules and list pages should not share mutable pagination state.
 
 Recommended split:
 
-- A preview-loading surface for Home.
+- A preview-loading surface for Explore.
 - A dedicated paginated listing state object for full lists.
 
 The paginated list state should track:
@@ -179,7 +181,7 @@ This keeps the meaning of existing section models stable:
 Recommended responsibilities:
 
 - `WallspaceAPIService`: keep request construction and response decoding for preview and listing endpoints.
-- Home preview service/store: load `latest`, `popular`, and `categories` preview modules.
+- Explore preview service/store: load `latest`, `popular`, and `categories` preview modules.
 - Paginated list store: manage page-by-page loading for a single list target.
 - List page view: render one list target using the shared paginated store behavior.
 - Existing detail flow: unchanged.
@@ -194,9 +196,9 @@ That destination should sit beside the existing section navigation rather than r
 
 ## Error Handling
 
-Preview and listing failures should be separated.
+Explore preview and listing failures should be separated.
 
-Home preview errors:
+Explore preview errors:
 
 - If latest preview fails, show the latest module error state without breaking popular or categories.
 - If popular preview fails, show the popular module error state without breaking latest or categories.
@@ -235,9 +237,10 @@ Existing preview tests should be updated so they no longer assume old section si
 
 ## Out Of Scope
 
+- Home page redesign.
 - Search.
 - Tabbed multi-list browser in a single page.
-- In-place Home expansion.
+- In-place Explore expansion.
 - Premium purchase flow.
 - Account sync.
 - Changes to wallpaper application behavior.
