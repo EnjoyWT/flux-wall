@@ -9,27 +9,70 @@ protocol FluxWallMemoryReporting {
 
 struct ProcessResidentMemoryReporter: FluxWallMemoryReporting {
     func residentMemoryBytes() -> UInt64? {
-        var info = mach_task_basic_info()
-        var count = mach_msg_type_number_t(
-            MemoryLayout<mach_task_basic_info>.stride / MemoryLayout<natural_t>.stride
-        )
-
-        let result = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { reboundPointer in
-                task_info(
-                    mach_task_self_,
-                    task_flavor_t(MACH_TASK_BASIC_INFO),
-                    reboundPointer,
-                    &count
-                )
+        // Use ps command to get the most accurate RSS (Resident Set Size) 
+        // that aligns with Activity Monitor's "Memory" column.
+        let task = Process()
+        task.launchPath = "/bin/ps"
+        // -ax: all processes, -o rss,comm: output only RSS (in KB) and command path
+        task.arguments = ["-ax", "-o", "rss,comm"]
+        
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        
+        do {
+            try task.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                let lines = output.components(separatedBy: .newlines)
+                var totalKBytes: UInt64 = 0
+                var foundAny = false
+                
+                // Filter: if the process path contains our app name
+                for line in lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.isEmpty else { continue }
+                    
+                    let parts = trimmed.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+                    guard parts.count >= 2 else { continue }
+                    
+                    let rssStr = parts[0]
+                    let path = parts.dropFirst().joined(separator: " ")
+                    
+                    if path.contains("FluxWall.app") || path.contains("/FluxWall") {
+                        if let kb = UInt64(rssStr) {
+                            totalKBytes += kb
+                            foundAny = true
+                        }
+                    }
+                }
+                
+                if foundAny {
+                    return totalKBytes * 1024 // Convert KB to Bytes
+                }
             }
+        } catch {
+            print("Failed to run ps: \(error)")
+        }
+        
+        // Fallback to basic API if ps fails
+        return getRusageMemory(getpid())
+    }
+
+    private func getRusageMemory(_ pid: pid_t) -> UInt64? {
+        var info = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            let rawPointer = UnsafeMutableRawPointer(pointer)
+            return proc_pid_rusage(
+                pid,
+                RUSAGE_INFO_V4,
+                rawPointer.assumingMemoryBound(to: rusage_info_t?.self)
+            )
         }
 
-        guard result == KERN_SUCCESS else {
-            return nil
+        if result == 0 {
+            return max(info.ri_phys_footprint, info.ri_resident_size)
         }
-
-        return UInt64(info.resident_size)
+        return nil
     }
 }
 
@@ -51,6 +94,7 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var controlWindowController: FluxWallControlWindowController?
     private var stateCancellable: AnyCancellable?
+    private var memoryUpdateTimer: AnyCancellable?
 
     init(runtime: FluxWallRuntime, memoryReporter: FluxWallMemoryReporting = ProcessResidentMemoryReporter()) {
         self.runtime = runtime
@@ -68,6 +112,13 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
                 self?.rebuildMenu()
             }
         }
+
+        // Add a timer to refresh memory usage every 2 seconds
+        memoryUpdateTimer = Timer.publish(every: 2.0, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.rebuildMenu()
+            }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

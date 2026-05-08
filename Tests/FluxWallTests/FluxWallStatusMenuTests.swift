@@ -31,6 +31,16 @@ final class FluxWallStatusMenuTests: XCTestCase {
         XCTAssertEqual(FluxWallMemoryMenuTitle.title(forResidentBytes: nil), "Memory: unavailable")
     }
 
+    func testProcessMemoryReporterUsesProcessRusagePhysicalFootprintMetric() throws {
+        let source = try String(contentsOf: appDelegateSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("proc_pid_rusage"))
+        XCTAssertTrue(source.contains("RUSAGE_INFO_V4"))
+        XCTAssertTrue(source.contains("ri_phys_footprint"))
+        XCTAssertFalse(source.contains("task_info("))
+        XCTAssertFalse(source.contains("mach_task_basic_info()"))
+    }
+
     private func makeEmptyDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -39,6 +49,14 @@ final class FluxWallStatusMenuTests: XCTestCase {
             try? FileManager.default.removeItem(at: directory)
         }
         return directory
+    }
+
+    private func appDelegateSourceURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/FluxWallApp/FluxWallAppDelegate.swift")
     }
 }
 

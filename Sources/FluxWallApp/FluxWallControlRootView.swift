@@ -979,9 +979,7 @@ private struct HomeWallpaperView: View {
                                 }
                             }
                             .padding(.bottom, 100)
-                            .onAppear {
-                                print("🏠 Home Container Width: \(containerWidth), Calculated Item Width: \(itemWidth)")
-                            }
+                          
                         }
                     }
                     .coordinateSpace(name: Self.scrollCoordinateSpaceName)

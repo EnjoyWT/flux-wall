@@ -126,7 +126,6 @@ public actor WallspaceMediaPrefetchService: WallspaceMediaPrefetching {
             print("⚠️ No Preview HD URL for \(item.id)")
             return 
         }
-        print("🚀 Starting download for Preview HD: \(item.id)")
         await cacheRemoteAsset(
             sourceURL: url,
             destinationURL: cacheRoot.appendingPathComponent("videos/previewhd/\(item.id).mp4"),

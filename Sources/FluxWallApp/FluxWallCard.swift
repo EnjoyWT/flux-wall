@@ -59,9 +59,7 @@ public struct FluxWallCard: View {
         self.cardSize = cardSize
         self._store = StateObject(wrappedValue: WallpaperCardStore(item: item))
         
-        if let size = cardSize {
-            print("📦 FluxWallCard created for '\(item.title)' with size: \(Int(size.width))x\(Int(size.height))")
-        }
+      
     }
 
     public var body: some View {
