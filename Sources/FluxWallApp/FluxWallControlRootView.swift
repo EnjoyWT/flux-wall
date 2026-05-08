@@ -153,10 +153,11 @@ final class WallpaperCatalogStore: ObservableObject {
         return false
     }
 
-    func prefetchDetailAssets(for item: WallspaceWallpaperItem) async {
+    func prefetchDetailAssets(for item: WallspaceWallpaperItem) async -> Bool {
         await mediaPrefetcher.prefetchPoster(for: item)
         await mediaPrefetcher.prefetchPreviewHD(for: item)
         refreshStats()
+        return cacheInspector.hasLocalPreviewHD(for: item)
     }
 
     private func loadCatalog(force: Bool) async {
@@ -1796,55 +1797,49 @@ private struct WallpaperDetailView: View {
     let onBack: () -> Void
     let onRuntimeAction: () -> Void
 
-    @State private var isLoading = false
-    @State private var isLocalPreviewReady = false
+    @StateObject private var previewController: WallpaperDetailPreviewController
     @State private var isApplyHovered = false
+
+    init(
+        item: WallspaceWallpaperItem,
+        runtime: FluxWallRuntime,
+        catalogStore: WallpaperCatalogStore,
+        favoritesStore: FavoriteWallpaperStore,
+        onBack: @escaping () -> Void,
+        onRuntimeAction: @escaping () -> Void
+    ) {
+        self.item = item
+        self.runtime = runtime
+        self.catalogStore = catalogStore
+        self.favoritesStore = favoritesStore
+        self.onBack = onBack
+        self.onRuntimeAction = onRuntimeAction
+        _previewController = StateObject(
+            wrappedValue: WallpaperDetailPreviewController(
+                resolveLocalHDURL: { item.localPreviewHDURL },
+                prepareHD: { await catalogStore.prefetchDetailAssets(for: item) }
+            )
+        )
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // 底色保护
             Color(white: 0.12).ignoresSafeArea()
-            
-            PreviewOrPosterView(
-                item: item,
-                previewURL: item.previewHDURL,
-                prefersHDPreview: true,
-                shouldUsePreview: isLocalPreviewReady,
-                isPlaying: true
-            ) {
-                // 只有视频真正准备好播放了，才关闭加载状态
-                withAnimation(.easeOut(duration: 0.4)) {
-                    isLoading = false
-                }
-            }
+
+            detailBackground
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
             .overlay {
-                if isLoading {
-                    VStack(spacing: 14) {
-                        ProgressView()
-                            .controlSize(.small)
-
-                        Text("Preparing high-quality preview...")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.05))
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                            )
-                            .tracking(0.5)
+                if previewController.isLoadingOverlayVisible {
+                    WallpaperDetailLoadingOverlay()
+                } else if case .failed(let message) = previewController.state {
+                    WallpaperDetailRetryOverlay(message: message) {
+                        Task {
+                            await previewController.retry()
+                        }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 96)
-                    .transition(.opacity)
                 }
             }
-
-            // 移除详情页蒙层，保持 100% 透明原色
             
             VStack {
                 detailBar
@@ -1874,25 +1869,24 @@ private struct WallpaperDetailView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task(id: item.id) {
-            let ready = item.resolvedPlayablePreviewURL(preferHD: true) != nil
-            isLocalPreviewReady = ready
-            isLoading = !ready
-            
-            // 强制下载高清资源
-            await catalogStore.prefetchDetailAssets(for: item)
-            
-            let updatedReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
-            if updatedReady {
-                withAnimation {
-                    isLocalPreviewReady = true
-                }
-                // 注意：isLoading 会在 PreviewOrPosterView 的 onReady 回调中关闭
-            } else {
-                // 如果实在没下到（比如没 HD 资源），降级显示
-                withAnimation {
-                    isLoading = false
+            await previewController.loadPreview()
+        }
+    }
+
+    @ViewBuilder
+    private var detailBackground: some View {
+        switch previewController.state {
+        case .playingHD(let url):
+            let playbackToken = previewController.activePlaybackRequestToken
+            FluxWallPreviewPlayerView(url: url, isPlaying: true) {
+                if let playbackToken {
+                    previewController.markDisplayReady(for: playbackToken)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .idle, .loading, .failed:
+            PosterImageView(url: item.resolvedPosterURL())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -1990,6 +1984,63 @@ private struct WallpaperDetailView: View {
                 .padding(.trailing, 10)
             }
         }
+    }
+}
+
+private struct WallpaperDetailLoadingOverlay: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+                .controlSize(.small)
+
+            Text("Preparing high-quality preview...")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.05))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                )
+                .tracking(0.5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 96)
+        .transition(.opacity)
+    }
+}
+
+private struct WallpaperDetailRetryOverlay: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.82))
+
+            Button(action: retry) {
+                Text("Retry")
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+            }
+            .buttonStyle(.plain)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.white.opacity(0.14))
+            )
+            .overlay {
+                Capsule(style: .continuous)
+                    .stroke(.white.opacity(0.18), lineWidth: 1)
+            }
+            .foregroundStyle(.white.opacity(0.92))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 96)
     }
 }
 

@@ -89,6 +89,39 @@ public struct WallspaceWallpaperCatalog: Equatable, Sendable {
     }
 }
 
+// 增加资源状态检查扩展
+extension WallspaceWallpaperItem {
+    public func hasLocalPreviewHD(
+        cacheRoot: URL = FluxWallCachePaths.root,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        fileManager.fileExists(atPath: localPreviewHDCandidate(cacheRoot: cacheRoot).path)
+    }
+
+    public func localPreviewHDURL(
+        cacheRoot: URL = FluxWallCachePaths.root,
+        fileManager: FileManager = .default
+    ) -> URL? {
+        let candidate = localPreviewHDCandidate(cacheRoot: cacheRoot)
+        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
+        return candidate
+    }
+
+    public var hasLocalPreviewHD: Bool {
+        hasLocalPreviewHD()
+    }
+
+    public var localPreviewHDURL: URL? {
+        localPreviewHDURL()
+    }
+
+    private func localPreviewHDCandidate(cacheRoot: URL) -> URL {
+        cacheRoot
+            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("\(id).mp4")
+    }
+}
+
 public final class WallspaceCacheCatalogLoader {
     public static var defaultCacheRoot: URL {
         FluxWallCachePaths.root
@@ -152,6 +185,10 @@ public final class WallspaceCacheCatalogLoader {
             previews: countFiles(in: cacheRoot.appendingPathComponent("videos/preview", isDirectory: true), extensions: ["mp4"]),
             previewHD: countFiles(in: cacheRoot.appendingPathComponent("videos/previewhd", isDirectory: true), extensions: ["mp4"])
         )
+    }
+
+    public func hasLocalPreviewHD(for item: WallspaceWallpaperItem) -> Bool {
+        item.hasLocalPreviewHD(cacheRoot: cacheRoot, fileManager: fileManager)
     }
 
     func loadCachedHomeResponse() -> WallspaceHomeResponse? {
@@ -227,8 +264,7 @@ public final class WallspaceCacheCatalogLoader {
     private func localPreviewVideoURLs() -> [URL] {
         let directories = [
             cacheRoot.appendingPathComponent("videos/previewhd", isDirectory: true),
-            cacheRoot.appendingPathComponent("videos/preview", isDirectory: true),
-            cacheRoot.appendingPathComponent("videos", isDirectory: true)
+            cacheRoot.appendingPathComponent("videos/preview", isDirectory: true)
         ]
         var seen = Set<String>()
         var urls: [URL] = []
@@ -255,20 +291,15 @@ public final class WallspaceCacheCatalogLoader {
     }
 
     private func localPreviewURL(for id: String) -> URL? {
-        let candidates = [
-            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/\(id).mp4")
-        ]
-        return candidates.first { fileManager.fileExists(atPath: $0.path) }
+        let candidate = cacheRoot.appendingPathComponent("videos/preview/\(id).mp4")
+        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
+        return candidate
     }
 
     private func localPreviewHDURL(for id: String) -> URL? {
-        let candidates = [
-            cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/\(id).mp4")
-        ]
-        return candidates.first { fileManager.fileExists(atPath: $0.path) }
+        let candidate = cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4")
+        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
+        return candidate.standardizedFileURL
     }
 
     private func remotePreviewURL(for id: String) -> URL {

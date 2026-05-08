@@ -57,12 +57,39 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertFalse(source.contains("if shouldUsePreview, let url = previewURL ?? item.previewURL"))
     }
 
-    func testDetailViewPromotesPosterToPreviewOnlyAfterLocalPreviewBecomesReady() throws {
-        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+    func testDetailViewShowsPosterUntilStrictHDPlaybackStateIsReady() throws {
+        let source = try wallpaperDetailViewSource()
 
-        XCTAssertTrue(source.contains("@State private var isLocalPreviewReady = false"))
-        XCTAssertTrue(source.contains("shouldUsePreview: isLocalPreviewReady"))
-        XCTAssertTrue(source.contains("isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil"))
+        XCTAssertTrue(source.contains("switch previewController.state"))
+        XCTAssertTrue(source.contains("case .playingHD(let url):"))
+        XCTAssertTrue(source.contains("case .idle, .loading, .failed:"))
+        XCTAssertTrue(source.contains("PosterImageView(url: item.resolvedPosterURL())"))
+    }
+
+    func testDetailViewUsesStateObjectPreviewControllerAndRetryOverlay() throws {
+        let source = try wallpaperDetailViewSource()
+
+        XCTAssertTrue(source.contains("@StateObject private var previewController: WallpaperDetailPreviewController"))
+        XCTAssertTrue(source.contains("_previewController = StateObject("))
+        XCTAssertTrue(source.contains("prepareHD: { await catalogStore.prefetchDetailAssets(for: item) }"))
+        XCTAssertTrue(source.contains("if previewController.isLoadingOverlayVisible"))
+        XCTAssertTrue(source.contains("else if case .failed(let message) = previewController.state"))
+        XCTAssertTrue(source.contains("Text(message)"))
+        XCTAssertTrue(source.contains("Text(\"Retry\")"))
+        XCTAssertTrue(source.contains("await previewController.retry()"))
+    }
+
+    func testDetailViewAvoidsGenericPreviewFallbackForHDPlayback() throws {
+        let source = try wallpaperDetailViewSource()
+
+        XCTAssertTrue(source.contains("case .playingHD(let url):"))
+        XCTAssertTrue(source.contains("let playbackToken = previewController.activePlaybackRequestToken"))
+        XCTAssertTrue(source.contains("FluxWallPreviewPlayerView(url: url, isPlaying: true)"))
+        XCTAssertTrue(source.contains("if let playbackToken {"))
+        XCTAssertTrue(source.contains("previewController.markDisplayReady(for: playbackToken)"))
+        XCTAssertFalse(source.contains("if let token = previewController.activePlaybackRequestToken"))
+        XCTAssertFalse(source.contains("item.resolvedPlayablePreviewURL(preferHD: true)"))
+        XCTAssertFalse(source.contains("shouldUsePreview:"))
     }
 
     func testDetailLoadingOverlayUsesTopAlignedFrameInsteadOfSpacerDrivenLayout() throws {
@@ -116,6 +143,13 @@ final class FluxWallControlLayoutTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/FluxWallApp/FluxWallControlRootView.swift")
+    }
+
+    private func wallpaperDetailViewSource() throws -> String {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+        let detailRange = try XCTUnwrap(source.range(of: "private struct WallpaperDetailView: View {"))
+        let settingsRange = try XCTUnwrap(source.range(of: "private struct SettingsWallpaperView: View {"))
+        return String(source[detailRange.lowerBound..<settingsRange.lowerBound])
     }
 
     private func fluxWallCardSourceURL() -> URL {

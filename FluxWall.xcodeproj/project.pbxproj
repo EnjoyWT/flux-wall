@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 63;
+	objectVersion = 54;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -45,6 +45,7 @@
 		F3D2EE466C411FDEF70EB7EC /* CustomVideoManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E4A2F4DA6A524A4067638 /* CustomVideoManager.swift */; };
 		F61A993378C8390A7072AC96 /* RemoteWallpaperPreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7AFEED3909DA2D0816A00C /* RemoteWallpaperPreparation.swift */; };
 		FDBE89A78814C8D330BEFE86 /* WallpaperControlling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9165A041A9E18A31D0AB180 /* WallpaperControlling.swift */; };
+		F7C83DA6A9B2E1D0C3F4B5A6 /* WallpaperDetailPreviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A72BC59E83F0C1A2B3D4E5 /* WallpaperDetailPreviewController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -94,6 +95,7 @@
 		882DCEB15DC00ED12EDA8835 /* WallspaceRemoteCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallspaceRemoteCatalog.swift; sourceTree = "<group>"; };
 		92D573EACC526384D9EE8E29 /* VideoLoopController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoLoopController.swift; sourceTree = "<group>"; };
 		A3E4AB49714FEEF5B1459C53 /* FluxWallControlRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallControlRootView.swift; sourceTree = "<group>"; };
+		D4A72BC59E83F0C1A2B3D4E5 /* WallpaperDetailPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperDetailPreviewController.swift; sourceTree = "<group>"; };
 		A9165A041A9E18A31D0AB180 /* WallpaperControlling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperControlling.swift; sourceTree = "<group>"; };
 		AAF0AC88FFC1A2EE26FDC2CD /* VideoSelectionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSelectionPolicy.swift; sourceTree = "<group>"; };
 		AC7E4A2F4DA6A524A4067638 /* CustomVideoManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomVideoManager.swift; sourceTree = "<group>"; };
@@ -144,6 +146,7 @@
 				B152BAE97BD8703FDD7441C8 /* FluxWallCard.swift */,
 				A3E4AB49714FEEF5B1459C53 /* FluxWallControlRootView.swift */,
 				2608F1D03386F668B2A683FD /* FluxWallControlWindowController.swift */,
+				D4A72BC59E83F0C1A2B3D4E5 /* WallpaperDetailPreviewController.swift */,
 				E183C3AD56D0D28C3A22A3CB /* FluxWallPreviewPlayerView.swift */,
 				0F312A440CCA69AB7CF5F41E /* main.swift */,
 				8C5386B696E6C2FF59FC3215 /* Resources */,
@@ -295,6 +298,7 @@
 			packageReferences = (
 				F57F6F295F7C823A66841B37 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 			);
+			preferredProjectObjectVersion = 54;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -325,6 +329,7 @@
 				9881BBE2494EF9AA7019CF1B /* FluxWallControlRootView.swift in Sources */,
 				596AB159155F808036295CAB /* FluxWallControlWindowController.swift in Sources */,
 				B6541F5A98DD0DF9888C1051 /* FluxWallPreviewPlayerView.swift in Sources */,
+				F7C83DA6A9B2E1D0C3F4B5A6 /* WallpaperDetailPreviewController.swift in Sources */,
 				47BF8DCA626FD7096EB5ACE5 /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -507,7 +512,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				PRODUCT_BUNDLE_IDENTIFIER = local.fluxwall.core;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -531,7 +535,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				PRODUCT_BUNDLE_IDENTIFIER = local.fluxwall.core;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -549,7 +552,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				PRODUCT_BUNDLE_IDENTIFIER = local.fluxwall.app;
 				SDKROOT = macosx;
 			};
@@ -565,7 +567,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				PRODUCT_BUNDLE_IDENTIFIER = local.fluxwall.app;
 				SDKROOT = macosx;
 			};

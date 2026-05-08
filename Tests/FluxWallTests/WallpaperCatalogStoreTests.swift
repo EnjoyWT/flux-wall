@@ -132,6 +132,57 @@ final class WallpaperCatalogStoreTests: XCTestCase {
         XCTAssertFalse(store.isDownloadingWallpaper(item.id))
     }
 
+    func testPrefetchDetailAssetsReturnsTrueWhenHDAppearsAfterPrefetch() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let prefetcher = DetailPrefetcher(cacheRoot: cacheRoot, hdIDsToCreate: ["hero-1"])
+        let store = WallpaperCatalogStore(
+            remoteLoader: CountingCatalogLoader(catalogs: [sampleCatalog()]),
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
+        )
+
+        let item = WallspaceWallpaperItem(id: "hero-1", title: "Hero One")
+        let expectedHDURL = cacheRoot
+            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("\(item.id).mp4")
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: expectedHDURL.path))
+
+        let didPrepare = await store.prefetchDetailAssets(for: item)
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        let previewHDIDs = await prefetcher.recordedPreviewHDIDs()
+
+        XCTAssertTrue(didPrepare)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: expectedHDURL.path))
+        XCTAssertEqual(store.stats.previewHD, 1)
+        XCTAssertEqual(posterIDs, ["hero-1"])
+        XCTAssertEqual(previewHDIDs, ["hero-1"])
+    }
+
+    func testPrefetchDetailAssetsReturnsFalseWhenHDRemainsUnavailable() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let prefetcher = DetailPrefetcher(cacheRoot: cacheRoot)
+        let store = WallpaperCatalogStore(
+            remoteLoader: CountingCatalogLoader(catalogs: [sampleCatalog()]),
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
+        )
+
+        let item = WallspaceWallpaperItem(id: "hero-2", title: "Hero Two")
+        let expectedHDURL = cacheRoot
+            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("\(item.id).mp4")
+        let didPrepare = await store.prefetchDetailAssets(for: item)
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        let previewHDIDs = await prefetcher.recordedPreviewHDIDs()
+
+        XCTAssertFalse(didPrepare)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: expectedHDURL.path))
+        XCTAssertEqual(store.stats.previewHD, 0)
+        XCTAssertEqual(posterIDs, ["hero-2"])
+        XCTAssertEqual(previewHDIDs, ["hero-2"])
+    }
+
     private func waitUntilLoaded(_ store: WallpaperCatalogStore, file: StaticString = #filePath, line: UInt = #line) async throws {
         for _ in 0 ..< 20 {
             if store.catalog != nil {
@@ -282,6 +333,52 @@ private actor ControllableWallpaperPreparationService: WallpaperPreparing {
         state = .cancelled
         continuation?.resume(throwing: CancellationError())
         continuation = nil
+    }
+}
+
+private actor DetailPrefetcher: WallspaceMediaPrefetching {
+    private let cacheRoot: URL
+    private let hdIDsToCreate: Set<String>
+    private var posterIDs: [String] = []
+    private var previewHDIDs: [String] = []
+
+    init(cacheRoot: URL, hdIDsToCreate: Set<String> = []) {
+        self.cacheRoot = cacheRoot
+        self.hdIDsToCreate = hdIDsToCreate
+    }
+
+    func prefetchPoster(for item: WallspaceWallpaperItem) async {
+        posterIDs.append(item.id)
+    }
+
+    func prefetchPreview(for item: WallspaceWallpaperItem) async {}
+
+    func prefetchPreviewHD(for item: WallspaceWallpaperItem) async {
+        previewHDIDs.append(item.id)
+        guard hdIDsToCreate.contains(item.id) else {
+            return
+        }
+
+        let destinationURL = cacheRoot
+            .appendingPathComponent("videos/previewhd", isDirectory: true)
+            .appendingPathComponent("\(item.id).mp4")
+        try? FileManager.default.createDirectory(
+            at: destinationURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try? Data("hd".utf8).write(to: destinationURL)
+    }
+
+    func prefetchPosters(for items: [WallspaceWallpaperItem]) async {}
+
+    func prefetchCatalogHomeAssets(for catalog: WallspaceWallpaperCatalog) async {}
+
+    func recordedPosterIDs() -> [String] {
+        posterIDs
+    }
+
+    func recordedPreviewHDIDs() -> [String] {
+        previewHDIDs
     }
 }
 

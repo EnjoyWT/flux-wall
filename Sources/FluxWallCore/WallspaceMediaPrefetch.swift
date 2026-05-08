@@ -30,8 +30,8 @@ public extension WallspaceWallpaperItem {
         fileManager: FileManager = .default
     ) -> URL? {
         let directories = preferHD
-            ? [FluxWallCachePaths.previewHDDirectory, FluxWallCachePaths.previewDirectory, FluxWallCachePaths.videosRoot]
-            : [FluxWallCachePaths.previewDirectory, FluxWallCachePaths.previewHDDirectory, FluxWallCachePaths.videosRoot]
+            ? [FluxWallCachePaths.previewHDDirectory, FluxWallCachePaths.previewDirectory]
+            : [FluxWallCachePaths.previewDirectory, FluxWallCachePaths.previewHDDirectory]
 
         for directory in directories {
             let candidate = cacheRoot
@@ -122,8 +122,13 @@ public actor WallspaceMediaPrefetchService: WallspaceMediaPrefetching {
     }
 
     public func prefetchPreviewHD(for item: WallspaceWallpaperItem) async {
+        guard let url = item.previewHDURL else {
+            print("⚠️ No Preview HD URL for \(item.id)")
+            return 
+        }
+        print("🚀 Starting download for Preview HD: \(item.id)")
         await cacheRemoteAsset(
-            sourceURL: item.previewHDURL ?? item.previewURL,
+            sourceURL: url,
             destinationURL: cacheRoot.appendingPathComponent("videos/previewhd/\(item.id).mp4"),
             key: "previewhd:\(item.id)"
         )
@@ -179,11 +184,13 @@ public actor WallspaceMediaPrefetchService: WallspaceMediaPrefetching {
                 return
             }
 
+            print("✅ Successfully cached asset for \(key) to \(destinationURL.lastPathComponent)")
             if fileManager.fileExists(atPath: destinationURL.path) {
                 try fileManager.removeItem(at: destinationURL)
             }
             try fileManager.copyItem(at: temporaryURL, to: destinationURL)
         } catch {
+            print("❌ Failed to cache asset for \(key): \(error)")
             return
         }
     }

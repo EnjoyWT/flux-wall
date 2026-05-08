@@ -73,8 +73,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
             candidates = [
                 cacheRoot.appendingPathComponent("Wallpapers/\(id).mp4"),
                 cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
-                cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-                cacheRoot.appendingPathComponent("videos/\(id).mp4")
+                cacheRoot.appendingPathComponent("videos/preview/\(id).mp4")
             ]
         }
         return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL

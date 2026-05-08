@@ -3,6 +3,26 @@ import AVFoundation
 import SwiftUI
 
 struct FluxWallPreviewPlayerView: NSViewRepresentable {
+    struct DisplayReadyGate {
+        private var itemReady = false
+        private var layerReady = false
+
+        mutating func reset() {
+            itemReady = false
+            layerReady = false
+        }
+
+        mutating func markItemReady() -> Bool {
+            itemReady = true
+            return itemReady && layerReady
+        }
+
+        mutating func markLayerReady() -> Bool {
+            layerReady = true
+            return itemReady && layerReady
+        }
+    }
+
     let url: URL
     var isPlaying = true
     var onReady: (() -> Void)? = nil // 增加就绪回调
@@ -18,6 +38,7 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: PlayerContainerView, context: Context) {
+        context.coordinator.onReady = onReady
         context.coordinator.play(url: url, isPlaying: isPlaying, in: nsView)
     }
 
@@ -59,6 +80,9 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
         private var currentURL: URL?
         private var endObserver: NSObjectProtocol?
         private var statusObserver: NSKeyValueObservation?
+        private var displayObserver: NSKeyValueObservation?
+        private var readyGate = DisplayReadyGate()
+        private var didNotifyReady = false
         var onReady: (() -> Void)?
 
         init(onReady: (() -> Void)? = nil) {
@@ -77,6 +101,9 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
                 currentURL = url
                 removeEndObserver()
                 statusObserver?.invalidate()
+                displayObserver?.invalidate()
+                readyGate.reset()
+                didNotifyReady = false
                 
                 let asset: AVURLAsset
                 if let cached = Self.assetCache[url] {
@@ -89,12 +116,20 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
                 let item = AVPlayerItem(asset: asset)
                 item.preferredForwardBufferDuration = 1
                 
-                // 监听就绪状态
                 statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
                     if item.status == .readyToPlay {
                         Task { @MainActor in
-                            self?.onReady?()
+                            self?.notifyIfReady(itemReady: true, layerReady: false)
                         }
+                    }
+                }
+
+                displayObserver = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
+                    guard layer.isReadyForDisplay else {
+                        return
+                    }
+                    Task { @MainActor in
+                        self?.notifyIfReady(itemReady: false, layerReady: true)
                     }
                 }
                 
@@ -128,6 +163,8 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
         func stop() {
             player.pause()
             player.replaceCurrentItem(with: nil)
+            statusObserver?.invalidate()
+            displayObserver?.invalidate()
             removeEndObserver()
             currentURL = nil
         }
@@ -137,6 +174,28 @@ struct FluxWallPreviewPlayerView: NSViewRepresentable {
                 NotificationCenter.default.removeObserver(endObserver)
                 self.endObserver = nil
             }
+        }
+
+        private func notifyIfReady(itemReady: Bool, layerReady: Bool) {
+            guard !didNotifyReady else {
+                return
+            }
+
+            let isReady: Bool
+            if itemReady {
+                isReady = readyGate.markItemReady()
+            } else if layerReady {
+                isReady = readyGate.markLayerReady()
+            } else {
+                isReady = false
+            }
+
+            guard isReady else {
+                return
+            }
+
+            didNotifyReady = true
+            onReady?()
         }
     }
 }

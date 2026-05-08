@@ -350,22 +350,15 @@ public final class WallspaceExplorePageService: WallspaceExplorePageLoading, Wal
     }
 
     private func localPreviewURL(for id: String) -> URL? {
-        let candidates = [
-            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/\(id).mp4")
-        ]
-
-        return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL
+        let candidate = cacheRoot.appendingPathComponent("videos/preview/\(id).mp4")
+        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
+        return candidate.standardizedFileURL
     }
 
     private func localPreviewHDURL(for id: String) -> URL? {
-        let candidates = [
-            cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/preview/\(id).mp4"),
-            cacheRoot.appendingPathComponent("videos/\(id).mp4")
-        ]
-
-        return candidates.first { fileManager.fileExists(atPath: $0.path) }?.standardizedFileURL
+        let candidate = cacheRoot.appendingPathComponent("videos/previewhd/\(id).mp4")
+        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
+        return candidate.standardizedFileURL
     }
 
     private func localMasterURL(for id: String) -> URL? {
