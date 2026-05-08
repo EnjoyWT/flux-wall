@@ -2,7 +2,20 @@ import XCTest
 @testable import FluxWallCore
 
 final class VideoSelectionPolicyTests: XCTestCase {
-    func testStartsFirstVideoWhenCurrentSelectionDisappears() {
+    func testDoesNotSelectFirstVideoWhenThereIsNoCurrentSelection() {
+        let first = URL(fileURLWithPath: "/tmp/first.mp4")
+
+        let result = VideoSelectionPolicy.reconcile(
+            videos: [first],
+            currentSelection: nil,
+            forceStart: true
+        )
+
+        XCTAssertNil(result.selection)
+        XCTAssertFalse(result.shouldStart)
+    }
+
+    func testClearsMissingSelectionInsteadOfFallingBackToFirstVideo() {
         let first = URL(fileURLWithPath: "/tmp/first.mp4")
         let missing = URL(fileURLWithPath: "/tmp/missing.mp4")
 
@@ -12,8 +25,8 @@ final class VideoSelectionPolicyTests: XCTestCase {
             forceStart: false
         )
 
-        XCTAssertEqual(result.selection, first)
-        XCTAssertTrue(result.shouldStart)
+        XCTAssertNil(result.selection)
+        XCTAssertFalse(result.shouldStart)
     }
 
     func testKeepsValidSelectionWithoutRestartWhenNotForced() {

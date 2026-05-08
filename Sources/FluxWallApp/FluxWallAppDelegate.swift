@@ -1,16 +1,60 @@
 import AppKit
 import Combine
+import Darwin
 import FluxWallCore
+
+protocol FluxWallMemoryReporting {
+    func residentMemoryBytes() -> UInt64?
+}
+
+struct ProcessResidentMemoryReporter: FluxWallMemoryReporting {
+    func residentMemoryBytes() -> UInt64? {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<mach_task_basic_info>.stride / MemoryLayout<natural_t>.stride
+        )
+
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { reboundPointer in
+                task_info(
+                    mach_task_self_,
+                    task_flavor_t(MACH_TASK_BASIC_INFO),
+                    reboundPointer,
+                    &count
+                )
+            }
+        }
+
+        guard result == KERN_SUCCESS else {
+            return nil
+        }
+
+        return UInt64(info.resident_size)
+    }
+}
+
+enum FluxWallMemoryMenuTitle {
+    static func title(forResidentBytes bytes: UInt64?) -> String {
+        guard let bytes else {
+            return "Memory: unavailable"
+        }
+
+        let megabytes = Int((Double(bytes) / 1_048_576.0).rounded())
+        return "Memory: \(megabytes) MB"
+    }
+}
 
 @MainActor
 final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
     private let runtime: FluxWallRuntime
+    private let memoryReporter: FluxWallMemoryReporting
     private var statusItem: NSStatusItem?
     private var controlWindowController: FluxWallControlWindowController?
     private var stateCancellable: AnyCancellable?
 
-    init(runtime: FluxWallRuntime) {
+    init(runtime: FluxWallRuntime, memoryReporter: FluxWallMemoryReporting = ProcessResidentMemoryReporter()) {
         self.runtime = runtime
+        self.memoryReporter = memoryReporter
         super.init()
     }
 
@@ -56,28 +100,37 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func rebuildMenu() {
+        statusItem?.menu = makeStatusMenu()
+    }
+
+    func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
 
         let title = NSMenuItem(title: "Flux Wall", action: nil, keyEquivalent: "")
         title.isEnabled = false
         menu.addItem(title)
 
-        let status = NSMenuItem(title: runtime.statusSummary, action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        menu.addItem(status)
+        if runtime.selectedVideo != nil {
+            let status = NSMenuItem(title: runtime.statusSummary, action: nil, keyEquivalent: "")
+            status.isEnabled = false
+            menu.addItem(status)
+        }
+
+        let memory = NSMenuItem(
+            title: FluxWallMemoryMenuTitle.title(forResidentBytes: memoryReporter.residentMemoryBytes()),
+            action: nil,
+            keyEquivalent: ""
+        )
+        memory.isEnabled = false
+        menu.addItem(memory)
         menu.addItem(.separator())
 
         let open = NSMenuItem(title: "Open Control Center", action: #selector(openControlCenter), keyEquivalent: "o")
         open.target = self
         menu.addItem(open)
 
-        menu.addItem(.separator())
-
-        if runtime.videos.isEmpty {
-            let empty = NSMenuItem(title: "No MP4 files found", action: nil, keyEquivalent: "")
-            empty.isEnabled = false
-            menu.addItem(empty)
-        } else {
+        if !runtime.videos.isEmpty {
+            menu.addItem(.separator())
             for video in runtime.videos.prefix(12) {
                 let item = NSMenuItem(
                     title: VideoMenuTitle.title(for: video),
@@ -125,7 +178,7 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
         quit.target = self
         menu.addItem(quit)
 
-        statusItem?.menu = menu
+        return menu
     }
 
     @objc private func openControlCenter() {

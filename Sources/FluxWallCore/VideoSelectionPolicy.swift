@@ -19,6 +19,6 @@ public enum VideoSelectionPolicy {
             return VideoSelectionResult(selection: currentSelection, shouldStart: forceStart)
         }
 
-        return VideoSelectionResult(selection: videos[0], shouldStart: true)
+        return VideoSelectionResult(selection: nil, shouldStart: false)
     }
 }

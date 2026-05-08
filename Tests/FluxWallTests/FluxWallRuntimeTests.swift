@@ -44,24 +44,112 @@ final class FluxWallRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.playbackState, .playing)
     }
 
-    func testStartSelectsFirstVideoAndStartsWallpaperEngine() throws {
+    func testStartDoesNotSelectFirstVideoWithoutExplicitSelection() throws {
         let directory = try makeVideoDirectory(names: ["b.mp4", "a.mp4"])
         let engine = FakeWallpaperController()
         let login = FakeLoginItemService(status: .disabled)
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
         let runtime = FluxWallRuntime(
             videoDirectory: directory,
             wallpaperController: engine,
             loginItemService: login,
-            settingsStore: FluxWallSettingsStore(defaults: UserDefaults(suiteName: #function)!),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
             powerMonitor: FakePowerStateMonitor()
         )
 
         runtime.start()
 
-        XCTAssertEqual(runtime.videos.map(\.lastPathComponent), ["a.mp4", "b.mp4"])
-        XCTAssertEqual(runtime.selectedVideo?.lastPathComponent, "a.mp4")
+        XCTAssertTrue(runtime.videos.isEmpty)
+        XCTAssertNil(runtime.selectedVideo)
+        XCTAssertEqual(runtime.playbackState, .idle)
+        XCTAssertTrue(engine.startedVideos.isEmpty)
+        XCTAssertNil(defaults.string(forKey: FluxWallSettingsStore.selectedVideoURLKey))
+    }
+
+    func testStartClearsSavedSelectionWhenFileIsMissing() throws {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let directory = try makeVideoDirectory(names: ["cached.mp4"])
+        let missingVideo = directory.appendingPathComponent("missing.mp4").standardizedFileURL
+        defaults.set(missingVideo.absoluteString, forKey: FluxWallSettingsStore.selectedVideoURLKey)
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+
+        XCTAssertNil(runtime.selectedVideo)
+        XCTAssertEqual(runtime.playbackState, .idle)
+        XCTAssertTrue(engine.startedVideos.isEmpty)
+        XCTAssertNil(defaults.string(forKey: FluxWallSettingsStore.selectedVideoURLKey))
+    }
+
+    func testStartRestoresSavedWallpaperURLOutsideScannedLibrary() throws {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let directory = try makeVideoDirectory(names: ["cached.mp4"])
+        let wallpaperURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("Wallpapers/777.mp4")
+            .standardizedFileURL
+        try FileManager.default.createDirectory(at: wallpaperURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: wallpaperURL)
+        defaults.set(wallpaperURL.absoluteString, forKey: FluxWallSettingsStore.selectedVideoURLKey)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: wallpaperURL.deletingLastPathComponent().deletingLastPathComponent())
+        }
+
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+
+        XCTAssertEqual(runtime.selectedVideo, wallpaperURL)
         XCTAssertEqual(runtime.playbackState, .playing)
-        XCTAssertEqual(engine.startedVideos.map(\.lastPathComponent), ["a.mp4"])
+        XCTAssertEqual(engine.startedVideos, [wallpaperURL])
+    }
+
+    func testStartRestoresSavedCustomVideoURLWhenFileExists() throws {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let directory = try makeVideoDirectory(names: ["cached.mp4"])
+        let customVideoURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("CustomVideos/custom.mp4")
+            .standardizedFileURL
+        try FileManager.default.createDirectory(at: customVideoURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: customVideoURL)
+        defaults.set(customVideoURL.absoluteString, forKey: FluxWallSettingsStore.selectedVideoURLKey)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: customVideoURL.deletingLastPathComponent().deletingLastPathComponent())
+        }
+
+        let engine = FakeWallpaperController()
+        let runtime = FluxWallRuntime(
+            videoDirectory: directory,
+            wallpaperController: engine,
+            loginItemService: FakeLoginItemService(status: .disabled),
+            settingsStore: FluxWallSettingsStore(defaults: defaults),
+            powerMonitor: FakePowerStateMonitor()
+        )
+
+        runtime.start()
+
+        XCTAssertEqual(runtime.selectedVideo, customVideoURL)
+        XCTAssertEqual(runtime.playbackState, .playing)
+        XCTAssertEqual(engine.startedVideos, [customVideoURL])
     }
 
     func testTogglePauseAndResumeDriveWallpaperEngine() throws {
@@ -76,6 +164,7 @@ final class FluxWallRuntimeTests: XCTestCase {
         )
 
         runtime.start()
+        runtime.selectVideo(directory.appendingPathComponent("clip.mp4").standardizedFileURL)
         runtime.togglePlayback()
         runtime.togglePlayback()
 
@@ -102,7 +191,8 @@ final class FluxWallRuntimeTests: XCTestCase {
 
         XCTAssertEqual(runtime.selectedVideo, preparedVideo)
         XCTAssertEqual(runtime.playbackState, .playing)
-        XCTAssertEqual(engine.replacedVideos, [preparedVideo])
+        XCTAssertEqual(engine.startedVideos, [preparedVideo])
+        XCTAssertTrue(engine.replacedVideos.isEmpty)
     }
 
     func testSetStartAtLoginUsesInjectedLoginService() throws {
@@ -136,6 +226,7 @@ final class FluxWallRuntimeTests: XCTestCase {
         )
 
         runtime.start()
+        runtime.selectVideo(directory.appendingPathComponent("clip.mp4").standardizedFileURL)
         runtime.setPlaybackSpeed(.x2)
 
         XCTAssertEqual(runtime.playbackSpeed, .x2)
@@ -156,6 +247,7 @@ final class FluxWallRuntimeTests: XCTestCase {
         )
 
         runtime.start()
+        runtime.selectVideo(directory.appendingPathComponent("clip.mp4").standardizedFileURL)
         runtime.setAutoPauseInLowPowerMode(true)
         powerMonitor.push(PowerState(isLowPowerModeEnabled: true, batteryLevel: 63))
 
@@ -181,6 +273,7 @@ final class FluxWallRuntimeTests: XCTestCase {
         )
 
         runtime.start()
+        runtime.selectVideo(directory.appendingPathComponent("clip.mp4").standardizedFileURL)
         runtime.setAutoPauseOnLowBattery(true)
         powerMonitor.push(PowerState(isLowPowerModeEnabled: false, batteryLevel: 18))
 
@@ -206,6 +299,7 @@ final class FluxWallRuntimeTests: XCTestCase {
         )
 
         runtime.start()
+        runtime.selectVideo(directory.appendingPathComponent("clip.mp4").standardizedFileURL)
         runtime.setAutoPauseOnLowBattery(true)
         runtime.togglePlayback()
 

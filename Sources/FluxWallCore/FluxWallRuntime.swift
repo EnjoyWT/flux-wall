@@ -104,7 +104,7 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public var statusSummary: String {
-        if videos.isEmpty {
+        if selectedVideo == nil {
             return "No compatible videos found"
         }
 
@@ -112,32 +112,36 @@ public final class FluxWallRuntime: ObservableObject {
     }
 
     public func start() {
-        rescanVideos(startIfPossible: true)
+        restoreSavedVideoIfAvailable()
     }
 
     public func rescanVideos(startIfPossible: Bool = false) {
         videos = VideoLibrary.videoFiles(in: videoDirectory)
 
-        guard !videos.isEmpty else {
-            selectedVideo = nil
-            playbackState = .unavailable
+        let result: VideoSelectionResult
+        if let currentSelection = selectedVideo, isPreparedLocalVideo(currentSelection) {
+            result = VideoSelectionResult(selection: currentSelection, shouldStart: startIfPossible)
+        } else {
+            result = VideoSelectionPolicy.reconcile(
+                videos: videos,
+                currentSelection: selectedVideo,
+                forceStart: startIfPossible
+            )
+        }
+
+        if selectedVideo != result.selection {
+            selectedVideo = result.selection
+            settingsStore.setSelectedVideoURL(result.selection)
+        }
+
+        guard selectedVideo != nil else {
             wantsPlayback = false
             hasPlaybackSession = false
             appliedVideo = nil
             appliedPlaybackSpeed = nil
             wallpaperController.stop()
+            playbackState = videos.isEmpty ? .unavailable : .idle
             return
-        }
-
-        let result = VideoSelectionPolicy.reconcile(
-            videos: videos,
-            currentSelection: selectedVideo,
-            forceStart: startIfPossible
-        )
-        
-        if selectedVideo != result.selection {
-            selectedVideo = result.selection
-            settingsStore.setSelectedVideoURL(result.selection)
         }
 
         if result.shouldStart {
@@ -171,7 +175,7 @@ public final class FluxWallRuntime: ObservableObject {
         appliedPlaybackSpeed = nil
         selectedVideo = nil
         settingsStore.setSelectedVideoURL(nil)
-        playbackState = videos.isEmpty ? .unavailable : .idle
+        playbackState = .idle
     }
 
     private func isPreparedLocalVideo(_ video: URL) -> Bool {
@@ -179,6 +183,30 @@ public final class FluxWallRuntime: ObservableObject {
         return video.isFileURL &&
             (ext == "mp4" || ext == "mov") &&
             FileManager.default.fileExists(atPath: video.path)
+    }
+
+    private func restoreSavedVideoIfAvailable() {
+        videos = []
+
+        guard let selectedVideo else {
+            playbackState = .idle
+            return
+        }
+
+        guard isPreparedLocalVideo(selectedVideo) else {
+            self.selectedVideo = nil
+            settingsStore.setSelectedVideoURL(nil)
+            wallpaperController.stop()
+            wantsPlayback = false
+            hasPlaybackSession = false
+            appliedVideo = nil
+            appliedPlaybackSpeed = nil
+            playbackState = .idle
+            return
+        }
+
+        wantsPlayback = true
+        applyPlaybackPreferences()
     }
 
     public func togglePlayback() {

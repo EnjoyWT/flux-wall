@@ -88,6 +88,11 @@ public final class FluxWallSettingsStore {
     }
 
     public func setSelectedVideoURL(_ url: URL?) {
-        defaults.set(url?.absoluteString, forKey: Self.selectedVideoURLKey)
+        guard let url else {
+            defaults.removeObject(forKey: Self.selectedVideoURLKey)
+            return
+        }
+
+        defaults.set(url.absoluteString, forKey: Self.selectedVideoURLKey)
     }
 }
