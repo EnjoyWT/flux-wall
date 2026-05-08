@@ -1836,6 +1836,18 @@ private struct WallpaperDetailView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .ignoresSafeArea()
+                // Keep transient preview states on the media layer; poster stays mounted until the HD player is display-ready.
+                .overlay {
+                    if previewController.isLoadingOverlayVisible {
+                        WallpaperDetailLoadingOverlay()
+                    } else if case .failed(let message) = previewController.state {
+                        WallpaperDetailRetryOverlay(message: message) {
+                            Task {
+                                await previewController.retry()
+                            }
+                        }
+                    }
+                }
 
             VStack {
                 detailBar
@@ -1863,18 +1875,6 @@ private struct WallpaperDetailView: View {
                 .padding(FluxWallVisualDesign.padding)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            if previewController.isLoadingOverlayVisible {
-                WallpaperDetailLoadingOverlay()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if case .failed(let message) = previewController.state {
-                WallpaperDetailRetryOverlay(message: message) {
-                    Task {
-                        await previewController.retry()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: item.id) {
@@ -1884,19 +1884,34 @@ private struct WallpaperDetailView: View {
 
     @ViewBuilder
     private var detailBackground: some View {
-        switch previewController.state {
-        case .playingHD(let url):
-            let playbackToken = previewController.activePlaybackRequestToken
-            FluxWallPreviewPlayerView(url: url, isPlaying: true) {
-                if let playbackToken {
-                    previewController.markDisplayReady(for: playbackToken)
+        GeometryReader { geo in
+            ZStack {
+                if case .playingHD(let url) = previewController.state {
+                    let playbackToken = previewController.activePlaybackRequestToken
+                    FluxWallPreviewPlayerView(url: url, isPlaying: true) {
+                        if let playbackToken {
+                            previewController.markDisplayReady(for: playbackToken)
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .layoutPriority(-1)
+                    .clipped()
                 }
+
+                PosterImageView(url: item.resolvedPosterURL())
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .opacity(isPosterSurfaceVisible ? 1 : 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .idle, .loading, .failed:
-            PosterImageView(url: item.resolvedPosterURL())
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
+    }
+
+    private var isPosterSurfaceVisible: Bool {
+        if case .playingHD = previewController.state {
+            return previewController.isLoadingOverlayVisible
+        }
+        return true
     }
 
     private var detailBar: some View {
@@ -1998,19 +2013,25 @@ private struct WallpaperDetailView: View {
 
 private struct WallpaperDetailLoadingOverlay: View {
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.45)
-                .ignoresSafeArea()
+        VStack(spacing: 14) {
+            ProgressView()
+                .controlSize(.small)
 
-            VStack(spacing: 14) {
-                ProgressView()
-                    .controlSize(.small)
-
-                Text("Preparing high-quality preview...")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
-            }
+            Text("Preparing high-quality preview...")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.05))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                )
+                .tracking(0.5)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 96)
         .transition(.opacity)
     }
 }
@@ -2020,33 +2041,30 @@ private struct WallpaperDetailRetryOverlay: View {
     let retry: () -> Void
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.5)
-                .ignoresSafeArea()
+        VStack(spacing: 12) {
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.82))
 
-            VStack(spacing: 12) {
-                Text(message)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-
-                Button(action: retry) {
-                    Text("Retry")
-                        .font(.system(size: 12, weight: .bold))
-                        .padding(.horizontal, 20)
-                        .frame(height: 34)
-                }
-                .buttonStyle(.plain)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(.white.opacity(0.18))
-                )
-                .overlay {
-                    Capsule(style: .continuous)
-                        .stroke(.white.opacity(0.25), lineWidth: 1)
-                }
-                .foregroundStyle(.white)
+            Button(action: retry) {
+                Text("Retry")
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
             }
+            .buttonStyle(.plain)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.white.opacity(0.14))
+            )
+            .overlay {
+                Capsule(style: .continuous)
+                    .stroke(.white.opacity(0.18), lineWidth: 1)
+            }
+            .foregroundStyle(.white.opacity(0.92))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 96)
     }
 }
 

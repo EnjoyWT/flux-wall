@@ -60,9 +60,9 @@ final class FluxWallControlLayoutTests: XCTestCase {
     func testDetailViewShowsPosterUntilStrictHDPlaybackStateIsReady() throws {
         let source = try wallpaperDetailViewSource()
 
-        XCTAssertTrue(source.contains("switch previewController.state"))
-        XCTAssertTrue(source.contains("case .playingHD(let url):"))
-        XCTAssertTrue(source.contains("case .idle, .loading, .failed:"))
+        XCTAssertTrue(source.contains("private var isPosterSurfaceVisible: Bool"))
+        XCTAssertTrue(source.contains("if case .playingHD = previewController.state"))
+        XCTAssertTrue(source.contains("return previewController.isLoadingOverlayVisible"))
         XCTAssertTrue(source.contains("PosterImageView(url: item.resolvedPosterURL())"))
     }
 
@@ -82,7 +82,7 @@ final class FluxWallControlLayoutTests: XCTestCase {
     func testDetailViewAvoidsGenericPreviewFallbackForHDPlayback() throws {
         let source = try wallpaperDetailViewSource()
 
-        XCTAssertTrue(source.contains("case .playingHD(let url):"))
+        XCTAssertTrue(source.contains("if case .playingHD(let url) = previewController.state"))
         XCTAssertTrue(source.contains("let playbackToken = previewController.activePlaybackRequestToken"))
         XCTAssertTrue(source.contains("FluxWallPreviewPlayerView(url: url, isPlaying: true)"))
         XCTAssertTrue(source.contains("if let playbackToken {"))
@@ -98,6 +98,34 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)"))
         XCTAssertTrue(source.contains(".padding(.top, 96)"))
         XCTAssertFalse(source.contains("Spacer()\n                            .frame(height: 100)"))
+    }
+
+    func testDetailPreviewOverlaysDoNotInstallFullscreenScrimsAboveDetailChrome() throws {
+        let detailSource = try wallpaperDetailViewSource()
+        let loadingOverlaySource = try sourceSection(
+            from: "private struct WallpaperDetailLoadingOverlay: View {",
+            to: "private struct WallpaperDetailRetryOverlay: View {"
+        )
+        let retryOverlaySource = try sourceSection(
+            from: "private struct WallpaperDetailRetryOverlay: View {",
+            to: "private struct SettingsWallpaperView: View {"
+        )
+
+        XCTAssertNotNil(detailSource.range(
+            of: #"detailBackground[\s\S]*?\.frame\(maxWidth: \.infinity, maxHeight: \.infinity\)[\s\S]*?\.clipped\(\)[\s\S]*?\.ignoresSafeArea\(\)[\s\S]*?\.overlay\s*\{"#,
+            options: .regularExpression
+        ))
+        XCTAssertNil(loadingOverlaySource.range(of: #"Color\.black\.opacity|\.ignoresSafeArea\(\)"#, options: .regularExpression))
+        XCTAssertNil(retryOverlaySource.range(of: #"Color\.black\.opacity|\.ignoresSafeArea\(\)"#, options: .regularExpression))
+    }
+
+    func testDetailPreviewKeepsPosterMountedWhileHDPlayerWarmsUp() throws {
+        let detailSource = try wallpaperDetailViewSource()
+
+        XCTAssertNotNil(detailSource.range(
+            of: #"GeometryReader\s*\{\s*geo\s+in[\s\S]*?FluxWallPreviewPlayerView\(url: url, isPlaying: true\)[\s\S]*?\.frame\(width: geo\.size\.width, height: geo\.size\.height\)[\s\S]*?PosterImageView\(url: item\.resolvedPosterURL\(\)\)[\s\S]*?\.opacity\(isPosterSurfaceVisible \? 1 : 0\)"#,
+            options: .regularExpression
+        ))
     }
 
     func testDetailActionStatesCoverRemoveDownloadProgressAndCancel() throws {
@@ -150,6 +178,13 @@ final class FluxWallControlLayoutTests: XCTestCase {
         let detailRange = try XCTUnwrap(source.range(of: "private struct WallpaperDetailView: View {"))
         let settingsRange = try XCTUnwrap(source.range(of: "private struct SettingsWallpaperView: View {"))
         return String(source[detailRange.lowerBound..<settingsRange.lowerBound])
+    }
+
+    private func sourceSection(from start: String, to end: String) throws -> String {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+        let startRange = try XCTUnwrap(source.range(of: start))
+        let endRange = try XCTUnwrap(source[startRange.upperBound...].range(of: end))
+        return String(source[startRange.lowerBound..<endRange.lowerBound])
     }
 
     private func fluxWallCardSourceURL() -> URL {
