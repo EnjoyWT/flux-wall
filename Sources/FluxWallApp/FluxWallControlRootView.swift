@@ -1826,6 +1826,7 @@ private struct WallpaperDetailView: View {
             
             VStack {
                 detailBar
+                    .frame(maxWidth: .infinity)
                     .padding(FluxWallVisualDesign.padding)
 
                 Spacer()
@@ -1845,8 +1846,10 @@ private struct WallpaperDetailView: View {
 
                     Spacer()
                 }
+                .frame(maxWidth: .infinity)
                 .padding(FluxWallVisualDesign.padding)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task(id: item.id) {
             let ready = item.resolvedPlayablePreviewURL(preferHD: true) != nil
