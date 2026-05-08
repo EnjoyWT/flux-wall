@@ -4,12 +4,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 icon_root="$repo_root/Resources/AppIcon"
 master_png="$icon_root/FluxWall-master.png"
+app_resource_png="$repo_root/Sources/FluxWallApp/Resources/AppIcon.png"
 iconset_dir="$icon_root/FluxWall.iconset"
 icns_path="$icon_root/FluxWall.icns"
 
 mkdir -p "$iconset_dir"
 
 swift "$repo_root/Scripts/render_app_icon.swift" "$master_png"
+cp "$master_png" "$app_resource_png"
 
 declare -a icon_sizes=(
   "16"

@@ -11,6 +11,7 @@
 		2446C4240C73CF73B526E013 /* VideoLoopController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D573EACC526384D9EE8E29 /* VideoLoopController.swift */; };
 		395520C6947997C134E912DD /* FluxWallCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 46EA1220B1CE688F89C8A982 /* FluxWallCore.framework */; };
 		3ADA1AAAD056645B21EEE3E3 /* AppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = 5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */; };
+		D0C4F923A11E4B5AA9E20001 /* FluxWall.icns in Resources */ = {isa = PBXBuildFile; fileRef = D0C4F923A11E4B5AA9E20002 /* FluxWall.icns */; };
 		43502C192D08BA52C6534C68 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C698B4EE7027EC5F4A767429 /* AppKit.framework */; };
 		46FDFF9D27223A849F5837F2 /* WallspaceExplorePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FBA687AC1C4AB1830D7CDB /* WallspaceExplorePage.swift */; };
 		47BF8DCA626FD7096EB5ACE5 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F312A440CCA69AB7CF5F41E /* main.swift */; };
@@ -88,6 +89,7 @@
 		5052F0F26D919E67FB2D9A71 /* PowerStateMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerStateMonitor.swift; sourceTree = "<group>"; };
 		5489824EAF163A98DA201C2A /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AppIcon.png; sourceTree = "<group>"; };
+		D0C4F923A11E4B5AA9E20002 /* FluxWall.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = ../../../Resources/AppIcon/FluxWall.icns; sourceTree = "<group>"; };
 		6DDC31444C52F9F956284325 /* FluxWallVisualDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallVisualDesign.swift; sourceTree = "<group>"; };
 		737CBC8C34AFC068814502DB /* FluxWallSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluxWallSettingsStore.swift; sourceTree = "<group>"; };
 		7447C12A1EC69C2B4EB5770E /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
@@ -178,6 +180,7 @@
 			isa = PBXGroup;
 			children = (
 				5A10F3EFC4CB7181DAE64A63 /* AppIcon.png */,
+				D0C4F923A11E4B5AA9E20002 /* FluxWall.icns */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -314,6 +317,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3ADA1AAAD056645B21EEE3E3 /* AppIcon.png in Resources */,
+				D0C4F923A11E4B5AA9E20001 /* FluxWall.icns in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -545,7 +549,6 @@
 		E55CDA58D51DDEC4B9F0C8D0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = "Xcode/FluxWall-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -560,7 +563,6 @@
 		F09C70D76A5BA4CEB8F0E28B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = "Xcode/FluxWall-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (

@@ -3,41 +3,46 @@ import SwiftUI
 
 struct FluxWallAppIconView: View {
     var body: some View {
+        let iconShape = RoundedRectangle(cornerRadius: 224, style: .continuous)
+
         ZStack {
             Color.clear
 
-            RoundedRectangle(cornerRadius: 224, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.21, green: 0.60, blue: 1.00),
-                            Color(red: 0.34, green: 0.37, blue: 1.00),
-                            Color(red: 0.53, green: 0.26, blue: 0.94)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+            ZStack {
+                iconShape
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.21, green: 0.60, blue: 1.00),
+                                Color(red: 0.34, green: 0.37, blue: 1.00),
+                                Color(red: 0.53, green: 0.26, blue: 0.94)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
-                )
-                .overlay(alignment: .topLeading) {
+
+                ZStack(alignment: .topLeading) {
                     Circle()
                         .fill(.white.opacity(0.22))
                         .frame(width: 520, height: 520)
                         .blur(radius: 95)
                         .offset(x: -110, y: -120)
                 }
-                .overlay(alignment: .bottomTrailing) {
+
+                ZStack(alignment: .bottomTrailing) {
                     Circle()
                         .fill(Color(red: 0.17, green: 0.22, blue: 0.72).opacity(0.38))
                         .frame(width: 420, height: 420)
                         .blur(radius: 80)
                         .offset(x: 80, y: 100)
                 }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 224, style: .continuous)
-                        .strokeBorder(.white.opacity(0.12), lineWidth: 2)
-                }
-                .shadow(color: .black.opacity(0.18), radius: 34, y: 18)
-                .padding(52)
+
+                iconShape
+                    .strokeBorder(.white.opacity(0.12), lineWidth: 2)
+            }
+            .clipShape(iconShape)
+            .padding(52)
 
             RoundedRectangle(cornerRadius: 170, style: .continuous)
                 .fill(.white)
@@ -52,7 +57,7 @@ struct FluxWallAppIconView: View {
                 .frame(width: 252, height: 252)
                 .offset(y: 6)
 
-            RoundedRectangle(cornerRadius: 224, style: .continuous)
+            iconShape
                 .strokeBorder(
                     LinearGradient(
                         colors: [

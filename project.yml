@@ -70,6 +70,7 @@ targets:
         CFBundleDisplayName: FluxWall
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleIconFile: FluxWall
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: FluxWall
         CFBundlePackageType: APPL

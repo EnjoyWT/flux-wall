@@ -30,15 +30,25 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
         runtime.stop()
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            showControlCenter()
+            return false
+        }
+
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
     private func configureStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            if let image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "Flux Wall") {
-                image.isTemplate = true
-                button.image = image
-            } else {
-                button.title = "FW"
-            }
+            button.image = FluxWallStatusBarIcon.makeImage()
+            button.imagePosition = .imageOnly
+            button.imageScaling = .scaleProportionallyDown
         }
 
         statusItem = item
@@ -165,13 +175,76 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
 
     private func showControlCenter() {
         if controlWindowController == nil {
-            controlWindowController = FluxWallControlWindowController(runtime: runtime) { [weak self] in
-                self?.rebuildMenu()
-            }
+            controlWindowController = FluxWallControlWindowController(
+                runtime: runtime,
+                onRuntimeAction: { [weak self] in
+                    self?.rebuildMenu()
+                },
+                onClose: { [weak self] in
+                    self?.hideDockIcon()
+                }
+            )
         }
 
+        NSApp.setActivationPolicy(.regular)
         controlWindowController?.showWindow(nil)
         controlWindowController?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func hideDockIcon() {
+        NSApp.setActivationPolicy(.accessory)
+    }
+}
+
+@MainActor
+enum FluxWallStatusBarIcon {
+    static func makeImage() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+
+            let scale = min(rect.width, rect.height) / 18
+            sparkPath(
+                center: CGPoint(x: rect.minX + 7.1 * scale, y: rect.minY + 8.6 * scale),
+                outerRadius: 6.0 * scale,
+                innerRadius: 2.15 * scale
+            )
+            .fill()
+
+            sparkPath(
+                center: CGPoint(x: rect.minX + 13.4 * scale, y: rect.minY + 10.8 * scale),
+                outerRadius: 3.35 * scale,
+                innerRadius: 1.2 * scale
+            )
+            .fill()
+
+            return true
+        }
+
+        image.isTemplate = true
+        return image
+    }
+
+    private static func sparkPath(center: CGPoint, outerRadius: CGFloat, innerRadius: CGFloat) -> NSBezierPath {
+        let path = NSBezierPath()
+
+        for index in 0 ..< 8 {
+            let radius = index.isMultiple(of: 2) ? outerRadius : innerRadius
+            let angle = -.pi / 2 + CGFloat(index) * .pi / 4
+            let point = CGPoint(
+                x: center.x + cos(angle) * radius,
+                y: center.y + sin(angle) * radius
+            )
+
+            if index == 0 {
+                path.move(to: point)
+            } else {
+                path.line(to: point)
+            }
+        }
+
+        path.close()
+        return path
     }
 }
