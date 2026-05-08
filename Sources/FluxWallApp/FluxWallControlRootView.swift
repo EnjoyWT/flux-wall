@@ -1774,11 +1774,15 @@ private struct WallpaperDetailView: View {
     let onBack: () -> Void
     let onRuntimeAction: () -> Void
 
-    @State private var isLoading = true
+    @State private var isLoading = false
     @State private var isLocalPreviewReady = false
+    @State private var showLoadingIndicator = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            // 底色保护，防止透明度切换时露底
+            Color(white: 0.12).ignoresSafeArea()
+            
             PreviewOrPosterView(
                 item: item,
                 previewURL: item.previewHDURL,
@@ -1786,14 +1790,15 @@ private struct WallpaperDetailView: View {
                 shouldUsePreview: isLocalPreviewReady,
                 isPlaying: true
             ) {
-                withAnimation(.easeOut(duration: 0.6)) {
+                withAnimation(.easeOut(duration: 0.4)) {
                     isLoading = false
+                    showLoadingIndicator = false
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
             .overlay {
-                if isLoading {
+                if showLoadingIndicator {
                     VStack(spacing: 14) {
                         ProgressView()
                             .controlSize(.small)
@@ -1813,7 +1818,7 @@ private struct WallpaperDetailView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, 96)
-                    .transition(.opacity)
+                    .transition(.opacity.animation(.easeIn(duration: 0.2)))
                 }
             }
 
@@ -1844,12 +1849,28 @@ private struct WallpaperDetailView: View {
             }
         }
         .task(id: item.id) {
-            isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
-            isLoading = !isLocalPreviewReady
+            let ready = item.resolvedPlayablePreviewURL(preferHD: true) != nil
+            isLocalPreviewReady = ready
+            isLoading = !ready
+            
+            // 延迟 0.3 秒再显示 Loading 指示器，防止在快速加载或有缓存时闪现
+            if !ready {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                if isLoading {
+                    withAnimation {
+                        showLoadingIndicator = true
+                    }
+                }
+            }
+            
             await catalogStore.prefetchDetailAssets(for: item)
-            isLocalPreviewReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
-            if !isLocalPreviewReady {
-                isLoading = false
+            let updatedReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
+            isLocalPreviewReady = updatedReady
+            if !updatedReady {
+                withAnimation {
+                    isLoading = false
+                    showLoadingIndicator = false
+                }
             }
         }
     }

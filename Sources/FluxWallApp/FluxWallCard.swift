@@ -139,13 +139,16 @@ public struct PosterImageView: View {
     }
     public var body: some View {
         ZStack {
-            if let displayURL, !displayURL.isFileURL {
+            if let displayURL {
                 KFImage(displayURL)
                     .resizable()
-                    .scaledToFill()
-            } else if let url, let image = NSImage(contentsOf: url) {
-                Image(nsImage: image)
-                    .resizable()
+                    .placeholder {
+                        Rectangle()
+                            .fill(Color(white: 0.15))
+                        Image(systemName: "photo")
+                            .foregroundStyle(.white.opacity(0.2))
+                    }
+                    .fade(duration: 0.25)
                     .scaledToFill()
             } else {
                 Rectangle()
@@ -158,10 +161,17 @@ public struct PosterImageView: View {
 
     private var displayURL: URL? {
         guard let url else { return nil }
+        // 如果是文件 URL，直接返回。Kingfisher 会在后台线程读取它。
         if url.isFileURL { return url }
+        
+        // 尝试匹配本地缓存的 poster 路径
         let itemID = url.deletingLastPathComponent().lastPathComponent
         let cachedPoster = FluxWallCachePaths.postersRoot.appendingPathComponent("\(itemID).webp")
-        return FileManager.default.fileExists(atPath: cachedPoster.path) ? cachedPoster.standardizedFileURL : url
+        if FileManager.default.fileExists(atPath: cachedPoster.path) {
+            return cachedPoster.standardizedFileURL
+        }
+        
+        return url
     }
 }
 
