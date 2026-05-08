@@ -7,6 +7,12 @@ final class XcodeProjectSyncTests: XCTestCase {
         XCTAssertTrue(source.contains("WallspaceMediaPrefetch.swift"))
     }
 
+    func testXcodeProjectIncludesFluxWallCardSource() throws {
+        let source = try String(contentsOf: projectFileURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("FluxWallCard.swift"))
+    }
+
     private func projectFileURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

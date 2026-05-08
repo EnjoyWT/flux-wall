@@ -910,8 +910,12 @@ private struct HomeWallpaperView: View {
 
     @State private var featuredIndex = 0
     private let carouselTimer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
+    
     var body: some View {
         GeometryReader { outerGeo in
+            let containerWidth = outerGeo.size.width
+            let itemWidth = max(200, (containerWidth - 120) / 3.4) // 60*2 padding, 3.4 items visible
+            
             Group {
                 if isLoading && catalog == nil {
                     loadingState
@@ -924,7 +928,6 @@ private struct HomeWallpaperView: View {
                                 GeometryReader { geo in
                                     let minY = geo.frame(in: .named(Self.scrollCoordinateSpaceName)).minY
                                     let overscroll = max(0, minY)
-                                    // 整体容器的缩放比例，跟随下拉深度增加
                                     let containerScale = overscroll > 0 ? 1 + (overscroll / 1200) : 1.0
 
                                     ZStack(alignment: .bottom) {
@@ -956,18 +959,23 @@ private struct HomeWallpaperView: View {
                                     WallpaperSectionRow(
                                         section: catalog.editorsPick,
                                         favoritesStore: favoritesStore,
-                                        openDetail: openDetail
+                                        openDetail: openDetail,
+                                        itemWidth: itemWidth
                                     )
                                     .padding(.top, 48)
 
                                     WallpaperSectionRow(
                                         section: catalog.trending,
                                         favoritesStore: favoritesStore,
-                                        openDetail: openDetail
+                                        openDetail: openDetail,
+                                        itemWidth: itemWidth
                                     )
                                 }
                             }
                             .padding(.bottom, 100)
+                            .onAppear {
+                                print("🏠 Home Container Width: \(containerWidth), Calculated Item Width: \(itemWidth)")
+                            }
                         }
                     }
                     .coordinateSpace(name: Self.scrollCoordinateSpaceName)
@@ -1323,7 +1331,7 @@ private struct ExplorePreviewSection: View {
 
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(section.items) { item in
-                    WallpaperCard(
+                    FluxWallCard(
                         item: item,
                         isFavorite: favoritesStore.contains(item.id),
                         toggleFavorite: { favoritesStore.toggle(item.id) },
@@ -1425,6 +1433,7 @@ private struct ExploreCategoryGridCard: View {
             }
             .scaleEffect(isHovered ? 1.02 : 1)
         }
+        .frame(maxWidth: .infinity)
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: isHovered)
@@ -1474,7 +1483,7 @@ private struct ExploreListingPage: View {
 
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                         ForEach(store.items) { item in
-                            WallpaperCard(
+                            FluxWallCard(
                                 item: item,
                                 isFavorite: favoritesStore.contains(item.id),
                                 toggleFavorite: { favoritesStore.toggle(item.id) },
@@ -1576,8 +1585,11 @@ private struct WallpaperSectionRow: View {
     let openDetail: (WallspaceWallpaperItem) -> Void
     var showAddButton: Bool = false
     var onAdd: (() -> Void)? = nil
+    var itemWidth: CGFloat = FluxWallVisualDesign.wallpaperSectionCardSize.width
 
     var body: some View {
+        let cardSize = CGSize(width: itemWidth, height: itemWidth / (16/9))
+        
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(section.title)
@@ -1594,16 +1606,16 @@ private struct WallpaperSectionRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: FluxWallVisualDesign.wallpaperSectionCardSpacing) {
                     if showAddButton {
-                        AddVideoButton(action: onAdd ?? {})
+                        AddVideoButton(action: onAdd ?? {}, itemWidth: itemWidth)
                     }
 
                     ForEach(section.items) { item in
-                        WallpaperCard(
+                        FluxWallCard(
                             item: item,
                             isFavorite: favoritesStore.contains(item.id),
                             toggleFavorite: { favoritesStore.toggle(item.id) },
                             openDetail: { openDetail(item) },
-                            cardSize: FluxWallVisualDesign.wallpaperSectionCardSize
+                            cardSize: cardSize
                         )
                     }
                 }
@@ -1615,6 +1627,7 @@ private struct WallpaperSectionRow: View {
 
 private struct AddVideoButton: View {
     let action: () -> Void
+    var itemWidth: CGFloat = FluxWallVisualDesign.wallpaperSectionCardSize.width
     @State private var isHovered = false
 
     var body: some View {
@@ -1625,7 +1638,7 @@ private struct AddVideoButton: View {
                 Text("添加视频")
                     .font(.system(size: 14, weight: .bold))
             }
-            .frame(width: FluxWallVisualDesign.wallpaperSectionCardSize.width, height: FluxWallVisualDesign.wallpaperSectionCardSize.height)
+            .frame(width: itemWidth, height: itemWidth / (16/9))
             .background {
                 RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
                     .fill(.white.opacity(isHovered ? 0.12 : 0.06))
@@ -1652,7 +1665,7 @@ private struct CustomEmptySection: View {
                 .font(.system(size: 22, weight: .bold))
                 .padding(.horizontal, 60)
 
-            AddVideoButton(action: onAdd)
+            AddVideoButton(action: onAdd, itemWidth: 280)
                 .padding(.horizontal, 60)
         }
     }
@@ -1690,10 +1703,10 @@ private struct LibraryWallpaperView: View {
                                         if panel.runModal() == .OK, let url = panel.url {
                                             catalogStore.importVideo(from: url)
                                         }
-                                    })
+                                    }, itemWidth: 280)
 
                                     ForEach(catalog.custom.items) { item in
-                                        WallpaperCard(
+                                        FluxWallCard(
                                             item: item,
                                             isFavorite: favoritesStore.contains(item.id),
                                             toggleFavorite: { favoritesStore.toggle(item.id) },
@@ -1712,7 +1725,7 @@ private struct LibraryWallpaperView: View {
                                 if panel.runModal() == .OK, let url = panel.url {
                                     catalogStore.importVideo(from: url)
                                 }
-                            })
+                            }, itemWidth: 280)
                         }
                     }
                 }
@@ -1736,7 +1749,7 @@ private struct LibraryWallpaperView: View {
                     } else {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
                             ForEach(items) { item in
-                                WallpaperCard(
+                                FluxWallCard(
                                     item: item,
                                     isFavorite: true,
                                     toggleFavorite: { favoritesStore.toggle(item.id) },
@@ -2206,79 +2219,6 @@ private struct SettingsBadge: View {
     }
 }
 
-private struct WallpaperCard: View {
-    let item: WallspaceWallpaperItem
-    let isFavorite: Bool
-    let toggleFavorite: () -> Void
-    let openDetail: () -> Void
-    var cardSize: CGSize?
-
-    @State private var isHovered = false
-
-    var body: some View {
-        let card = Button(action: openDetail) {
-            ZStack(alignment: .bottomLeading) {
-                // Main Thumbnail
-                PosterImageView(url: item.posterURL)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .aspectRatio(16.0 / 9.0, contentMode: .fill)
-                    .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
-                    .overlay {
-                        // Glossy border on hover
-                        RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous)
-                            .stroke(.white.opacity(isHovered ? 0.2 : 0), lineWidth: 1)
-                    }
-
-                // Content Gradient for text readability - only show on hover
-                LinearGradient(
-                    colors: [.black.opacity(0.6), .clear],
-                    startPoint: .bottom,
-                    endPoint: .center
-                )
-                .clipShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
-                .opacity(isHovered ? 1.0 : 0)
-
-                // Left Bottom Info - Only show title on hover
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(.system(size: 15, weight: .bold))
-                        .lineLimit(1)
-                        .opacity(isHovered ? 1.0 : 0)
-                }
-                .padding(16)
-
-                // Favorite Button (Top Right)
-                VStack {
-                    HStack {
-                        Spacer()
-                        IconButton(systemName: isFavorite ? "heart.fill" : "heart", active: isFavorite, action: toggleFavorite)
-                            .scaleEffect(0.8)
-                            .opacity(isHovered || isFavorite ? 1 : 0)
-                    }
-                    Spacer()
-                }
-                .padding(8)
-            }
-            .scaleEffect(isHovered ? 1.04 : 1.0)
-            .shadow(color: .black.opacity(isHovered ? 0.4 : 0.2), radius: isHovered ? 20 : 10, y: isHovered ? 10 : 5)
-        }
-        .buttonStyle(.plain)
-
-        Group {
-            if let cardSize {
-                card
-                    .frame(width: cardSize.width, height: cardSize.height)
-            } else {
-                card
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: FluxWallVisualDesign.thumbnailCornerRadius, style: .continuous))
-        .onHover { isHovered = $0 }
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: isHovered)
-    }
-}
-
 private struct PreviewOrPosterView: View {
     let item: WallspaceWallpaperItem
     var previewURL: URL? = nil
@@ -2295,73 +2235,6 @@ private struct PreviewOrPosterView: View {
             PosterImageView(url: item.resolvedPosterURL())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-}
-
-private struct PosterImageView: View {
-    let url: URL?
-
-    var body: some View {
-        ZStack {
-            if let displayURL, !displayURL.isFileURL {
-                KFImage(displayURL)
-                    .resizable()
-                    .onFailure { error in
-                        print("Kingfisher error: \(error)")
-                    }
-                    .placeholder {
-                        placeholder
-                    }
-                    .scaledToFill()
-            } else {
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    placeholder
-                }
-            }
-        }
-        .clipped()
-    }
-
-    private var image: NSImage? {
-        guard let displayURL else {
-            return nil
-        }
-        return NSImage(contentsOf: displayURL)
-    }
-
-    private var displayURL: URL? {
-        guard let url else {
-            return nil
-        }
-        guard !url.isFileURL,
-              url.lastPathComponent == "poster.webp"
-        else {
-            return url
-        }
-
-        let itemID = url.deletingLastPathComponent().lastPathComponent
-        let cachedPoster = FluxWallCachePaths.postersRoot.appendingPathComponent("\(itemID).webp")
-        if FileManager.default.fileExists(atPath: cachedPoster.path) {
-            return cachedPoster.standardizedFileURL
-        }
-
-        return url
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            Rectangle()
-                .fill(Color(red: 0.12, green: 0.13, blue: 0.14))
-            
-            Image(systemName: "photo.on.rectangle")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.38))
-        }
-        .aspectRatio(16.0 / 9.0, contentMode: .fill) // 仅在占位图内部保持比例，不向外撑开宽度
     }
 }
 

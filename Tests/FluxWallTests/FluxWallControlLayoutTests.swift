@@ -89,11 +89,40 @@ final class FluxWallControlLayoutTests: XCTestCase {
         XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity)"))
     }
 
+    func testWallpaperCardFillsAvailableGridColumnWidth() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("card\n                    .frame(maxWidth: .infinity)\n                    .aspectRatio(16.0 / 9.0, contentMode: .fit)"))
+    }
+
+    func testCategoryCardFillsAvailableGridColumnWidth() throws {
+        let source = try String(contentsOf: fluxWallControlRootViewSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity)\n        .buttonStyle(.plain)\n        .onHover"))
+    }
+
+    func testWallpaperCardUsesPreviewPrefetchCacheFlowInsteadOfWallpaperPreparationService() throws {
+        let source = try String(contentsOf: fluxWallCardSourceURL(), encoding: .utf8)
+
+        XCTAssertTrue(source.contains("WallspaceMediaPrefetchService()"))
+        XCTAssertTrue(source.contains("await mediaPrefetcher.prefetchPreview(for: item)"))
+        XCTAssertTrue(source.contains("item.resolvedPlayablePreviewURL(preferHD: false)"))
+        XCTAssertFalse(source.contains("prepareVideo(for: item)"))
+    }
+
     private func fluxWallControlRootViewSourceURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/FluxWallApp/FluxWallControlRootView.swift")
+    }
+
+    private func fluxWallCardSourceURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/FluxWallApp/FluxWallCard.swift")
     }
 }
