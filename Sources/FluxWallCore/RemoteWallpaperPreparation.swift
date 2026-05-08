@@ -58,7 +58,7 @@ public final class RemoteWallpaperPreparationService: @unchecked Sendable {
         if fileManager.fileExists(atPath: destinationURL.path) {
             try fileManager.removeItem(at: destinationURL)
         }
-        try fileManager.copyItem(at: temporaryURL, to: destinationURL)
+        try fileManager.moveItem(at: temporaryURL, to: destinationURL)
         onProgress?(1)
         return destinationURL.standardizedFileURL
     }

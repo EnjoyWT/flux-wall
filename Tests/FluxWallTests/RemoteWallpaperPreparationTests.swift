@@ -2,6 +2,27 @@ import XCTest
 @testable import FluxWallCore
 
 final class RemoteWallpaperPreparationTests: XCTestCase {
+    func testProgressiveURLSessionDownloadReturnsReadableFileAfterCompletion() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let sourceURL = cacheRoot.appendingPathComponent("source-video.mp4")
+        try Data("progressive-video".utf8).write(to: sourceURL)
+        let progressRecorder = ProgressRecorder()
+
+        let (downloadedURL, _) = try await URLSession.shared.download(from: sourceURL) { progress in
+            Task {
+                await progressRecorder.record(progress)
+            }
+        }
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: downloadedURL)
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: downloadedURL.path))
+        XCTAssertEqual(try Data(contentsOf: downloadedURL), Data("progressive-video".utf8))
+        let didReportCompletion = await progressRecorder.contains(1)
+        XCTAssertTrue(didReportCompletion)
+    }
+
     func testPreparationPrefersMasterURLBeforePreviewURLInSource() throws {
         let source = try String(contentsOf: remoteWallpaperPreparationSourceURL(), encoding: .utf8)
 
@@ -114,6 +135,18 @@ final class RemoteWallpaperPreparationTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/FluxWallCore/RemoteWallpaperPreparation.swift")
+    }
+}
+
+private actor ProgressRecorder {
+    private var values: [Double] = []
+
+    func record(_ value: Double) {
+        values.append(value)
+    }
+
+    func contains(_ value: Double) -> Bool {
+        values.contains(value)
     }
 }
 

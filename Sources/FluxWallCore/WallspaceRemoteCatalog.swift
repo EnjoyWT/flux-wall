@@ -87,8 +87,13 @@ private enum ProgressiveWallspaceDownload {
                 return
             }
 
-            progress(1)
-            finish(with: .success((location, response)))
+            do {
+                let retainedLocation = try retainDownloadedFile(at: location, suggestedURL: downloadTask.originalRequest?.url)
+                progress(1)
+                finish(with: .success((retainedLocation, response)))
+            } catch {
+                finish(with: .failure(error))
+            }
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -118,6 +123,20 @@ private enum ProgressiveWallspaceDownload {
         func cancel() {
             task?.cancel()
             finish(with: .failure(CancellationError()))
+        }
+
+        private func retainDownloadedFile(at location: URL, suggestedURL: URL?) throws -> URL {
+            let destinationDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("FluxWallDownloads", isDirectory: true)
+            try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+
+            let pathExtension = suggestedURL?.pathExtension.isEmpty == false ? suggestedURL?.pathExtension : location.pathExtension
+            let destinationURL = destinationDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathExtension(pathExtension ?? "tmp")
+
+            try FileManager.default.moveItem(at: location, to: destinationURL)
+            return destinationURL.standardizedFileURL
         }
     }
 }

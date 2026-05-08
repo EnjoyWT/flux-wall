@@ -1829,10 +1829,12 @@ private struct WallpaperDetailView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color(white: 0.12).ignoresSafeArea()
+            Color(white: 0.12)
+                .ignoresSafeArea()
 
             detailBackground
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .ignoresSafeArea()
 
             VStack {
@@ -1864,14 +1866,17 @@ private struct WallpaperDetailView: View {
 
             if previewController.isLoadingOverlayVisible {
                 WallpaperDetailLoadingOverlay()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if case .failed(let message) = previewController.state {
                 WallpaperDetailRetryOverlay(message: message) {
                     Task {
                         await previewController.retry()
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: item.id) {
             await previewController.loadPreview()
         }

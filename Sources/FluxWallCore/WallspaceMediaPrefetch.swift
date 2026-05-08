@@ -188,7 +188,7 @@ public actor WallspaceMediaPrefetchService: WallspaceMediaPrefetching {
             if fileManager.fileExists(atPath: destinationURL.path) {
                 try fileManager.removeItem(at: destinationURL)
             }
-            try fileManager.copyItem(at: temporaryURL, to: destinationURL)
+            try fileManager.moveItem(at: temporaryURL, to: destinationURL)
         } catch {
             print("❌ Failed to cache asset for \(key): \(error)")
             return
