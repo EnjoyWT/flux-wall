@@ -155,6 +155,11 @@ final class WallpaperCatalogStore: ObservableObject {
 
     func prefetchDetailAssets(for item: WallspaceWallpaperItem) async -> Bool {
         await mediaPrefetcher.prefetchPoster(for: item)
+        if cacheInspector.hasLocalPreviewHD(for: item) {
+            refreshStats()
+            return true
+        }
+
         await mediaPrefetcher.prefetchPreviewHD(for: item)
         refreshStats()
         return cacheInspector.hasLocalPreviewHD(for: item)

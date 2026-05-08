@@ -111,6 +111,21 @@ final class WallspaceWallpaperCatalogTests: XCTestCase {
         XCTAssertEqual(item.localPreviewHDURL(cacheRoot: cacheRoot), expectedURL)
     }
 
+    func testItemLocalPreviewHDHelpersReturnExistingFilePreviewHDURL() throws {
+        let cacheRoot = try makeCacheRoot()
+        let expectedURL = cacheRoot.appendingPathComponent("custom-video.mov")
+        try Data("custom".utf8).write(to: expectedURL)
+
+        let item = WallspaceWallpaperItem(
+            id: "custom_custom-video.mov",
+            title: "Custom Video",
+            previewHDURL: expectedURL
+        )
+
+        XCTAssertTrue(item.hasLocalPreviewHD(cacheRoot: cacheRoot))
+        XCTAssertEqual(item.localPreviewHDURL(cacheRoot: cacheRoot), expectedURL.standardizedFileURL)
+    }
+
     private func makeCacheRoot() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

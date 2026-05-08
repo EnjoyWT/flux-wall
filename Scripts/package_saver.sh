@@ -15,7 +15,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
     clang \
         -fobjc-arc \
         -fmodules \
-        -mmacosx-version-min=15.0 \
+        -mmacosx-version-min=14.0 \
         -bundle \
         "$repo_root/Sources/FluxWallSaver/FluxWallSaverView.m" \
         -o "$binary_path" \
@@ -58,7 +58,7 @@ cat > "$contents_dir/Info.plist" <<'PLIST'
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
+    <string>14.0</string>
     <key>NSPrincipalClass</key>
     <string>FluxWallSaverView</string>
 </dict>

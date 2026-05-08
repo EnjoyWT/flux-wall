@@ -95,7 +95,7 @@ extension WallspaceWallpaperItem {
         cacheRoot: URL = FluxWallCachePaths.root,
         fileManager: FileManager = .default
     ) -> Bool {
-        fileManager.fileExists(atPath: localPreviewHDCandidate(cacheRoot: cacheRoot).path)
+        localPreviewHDURL(cacheRoot: cacheRoot, fileManager: fileManager) != nil
     }
 
     public func localPreviewHDURL(
@@ -103,8 +103,15 @@ extension WallspaceWallpaperItem {
         fileManager: FileManager = .default
     ) -> URL? {
         let candidate = localPreviewHDCandidate(cacheRoot: cacheRoot)
-        guard fileManager.fileExists(atPath: candidate.path) else { return nil }
-        return candidate
+        if fileManager.fileExists(atPath: candidate.path) {
+            return candidate.standardizedFileURL
+        }
+
+        if let previewHDURL, previewHDURL.isFileURL, fileManager.fileExists(atPath: previewHDURL.path) {
+            return previewHDURL.standardizedFileURL
+        }
+
+        return nil
     }
 
     public var hasLocalPreviewHD: Bool {

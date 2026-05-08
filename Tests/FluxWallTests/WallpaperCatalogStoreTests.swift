@@ -183,6 +183,33 @@ final class WallpaperCatalogStoreTests: XCTestCase {
         XCTAssertEqual(previewHDIDs, ["hero-2"])
     }
 
+    func testPrefetchDetailAssetsSkipsHDDownloadForExistingFilePreviewHDURL() async throws {
+        let cacheRoot = try makeCacheRoot()
+        let customVideoURL = cacheRoot.appendingPathComponent("custom-video.mov")
+        try Data("custom".utf8).write(to: customVideoURL)
+        let prefetcher = DetailPrefetcher(cacheRoot: cacheRoot)
+        let store = WallpaperCatalogStore(
+            remoteLoader: CountingCatalogLoader(catalogs: [sampleCatalog()]),
+            cacheInspector: WallspaceCacheCatalogLoader(cacheRoot: cacheRoot, customItemsProvider: { [] }),
+            mediaPrefetcher: prefetcher
+        )
+
+        let item = WallspaceWallpaperItem(
+            id: "custom_custom-video.mov",
+            title: "Custom Video",
+            posterURL: nil,
+            previewHDURL: customVideoURL
+        )
+
+        let didPrepare = await store.prefetchDetailAssets(for: item)
+        let posterIDs = await prefetcher.recordedPosterIDs()
+        let previewHDIDs = await prefetcher.recordedPreviewHDIDs()
+
+        XCTAssertTrue(didPrepare)
+        XCTAssertEqual(posterIDs, ["custom_custom-video.mov"])
+        XCTAssertTrue(previewHDIDs.isEmpty)
+    }
+
     private func waitUntilLoaded(_ store: WallpaperCatalogStore, file: StaticString = #filePath, line: UInt = #line) async throws {
         for _ in 0 ..< 20 {
             if store.catalog != nil {
