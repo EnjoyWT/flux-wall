@@ -1099,18 +1099,40 @@ private struct HeroCarouselSlide: View {
     let openDetail: () -> Void
 
     @State private var isViewHovered = false
+    @StateObject private var slideStore: HeroSlideStore
+
+    init(
+        item: WallspaceWallpaperItem,
+        isSelected: Bool,
+        overscroll: CGFloat,
+        shouldUsePreview: Bool,
+        isFavorite: Bool,
+        toggleFavorite: @escaping () -> Void,
+        openDetail: @escaping () -> Void
+    ) {
+        self.item = item
+        self.isSelected = isSelected
+        self.overscroll = overscroll
+        self.shouldUsePreview = shouldUsePreview
+        self.isFavorite = isFavorite
+        self.toggleFavorite = toggleFavorite
+        self.openDetail = openDetail
+        self._slideStore = StateObject(wrappedValue: HeroSlideStore(item: item))
+    }
 
     var body: some View {
         let heroImageScale = HeroCarouselPresentation.heroBackgroundScale(isSelected: isSelected, overscroll: overscroll)
 
         ZStack(alignment: .bottomLeading) {
-            PreviewOrPosterView(
-                item: item,
-                previewURL: item.previewHDURL,
-                prefersHDPreview: true,
-                shouldUsePreview: shouldUsePreview,
-                isPlaying: isSelected
-            )
+            // 背景层：高清优先，普通次之，海报保底
+            Group {
+                if (isSelected && shouldUsePreview) || slideStore.isHDReady, let videoURL = slideStore.activeVideoURL {
+                    FluxWallPreviewPlayerView(url: videoURL, isPlaying: isSelected)
+                        .id(videoURL)
+                } else {
+                    PosterImageView(url: item.resolvedPosterURL())
+                }
+            }
             .scaleEffect(heroImageScale)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .layoutPriority(-1)
@@ -2449,6 +2471,50 @@ private struct FluxWallBackground: View {
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+@MainActor
+final class HeroSlideStore: ObservableObject {
+    @Published var activeVideoURL: URL?
+    @Published var isHDReady = false
+    
+    private let item: WallspaceWallpaperItem
+    private let mediaPrefetcher: any WallspaceMediaPrefetching
+
+    init(
+        item: WallspaceWallpaperItem,
+        mediaPrefetcher: any WallspaceMediaPrefetching = WallspaceMediaPrefetchService()
+    ) {
+        self.item = item
+        self.mediaPrefetcher = mediaPrefetcher
+        prepareResources()
+    }
+
+    func prepareResources() {
+        let hdURL = item.resolvedPlayablePreviewURL(preferHD: true)
+        let sdURL = item.resolvedPlayablePreviewURL(preferHD: false)
+        
+        if hdURL != nil {
+            self.activeVideoURL = hdURL
+            self.isHDReady = true
+        } else {
+            self.activeVideoURL = sdURL
+            
+            Task { [item, mediaPrefetcher] in
+                await mediaPrefetcher.prefetchPreviewHD(for: item)
+                let updatedHD = item.resolvedPlayablePreviewURL(preferHD: true)
+                
+                await MainActor.run {
+                    if let url = updatedHD {
+                        withAnimation {
+                            self.activeVideoURL = url
+                            self.isHDReady = true
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
