@@ -169,7 +169,7 @@ public final class WallspaceCacheCatalogLoader {
         )
         let editors = makeSection(
             response: home.editorsPick,
-            defaultTitle: "Wallspace Picks",
+            defaultTitle: "FluxWall's Picks",
             defaultSubtitle: "Curated wallpapers"
         )
 
@@ -263,7 +263,7 @@ public final class WallspaceCacheCatalogLoader {
             cacheRoot: cacheRoot,
             heroCarousel: WallspaceWallpaperSection(title: "Local Videos", items: items),
             trending: WallspaceWallpaperSection(title: "Latest Collection", items: []),
-            editorsPick: WallspaceWallpaperSection(title: "Wallspace Picks", items: []),
+            editorsPick: WallspaceWallpaperSection(title: "FluxWall's Picks", items: []),
             custom: WallspaceWallpaperSection(title: "Custom Videos", items: customItemsProvider())
         )
     }

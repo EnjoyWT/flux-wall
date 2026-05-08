@@ -176,9 +176,9 @@ public enum WallspaceAPIError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            "Wallspace API returned an invalid response."
+            " API returned an invalid response."
         case .badStatusCode(let statusCode):
-            "Wallspace API request failed with status code \(statusCode)."
+            " API request failed with status code \(statusCode)."
         case .missingPreviewURL:
             "No preview video is available for this wallpaper."
         }
@@ -394,7 +394,7 @@ public final class WallspaceRemoteCatalogLoader: WallspaceCatalogLoading {
             ),
             editorsPick: makeSection(
                 response: home.editorsPick,
-                defaultTitle: "Wallspace's Pick",
+                defaultTitle: "FluxWall's Pick",
                 defaultSubtitle: "Curated selection of the finest wallpapers"
             ),
             custom: WallspaceWallpaperSection(title: "Custom Videos", items: customItemsProvider())
