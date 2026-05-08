@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Darwin
 import FluxWallCore
+import Kingfisher
 
 protocol FluxWallMemoryReporting {
     func residentMemoryBytes() -> UInt64?
@@ -286,6 +287,8 @@ final class FluxWallAppDelegate: NSObject, NSApplicationDelegate {
                 },
                 onClose: { [weak self] in
                     self?.hideDockIcon()
+                    self?.controlWindowController = nil
+                    ImageCache.default.clearMemoryCache()
                 }
             )
         }
