@@ -59,9 +59,9 @@ The bundle is unsigned and intended for local learning. If macOS blocks opening 
 open /Users/sh/Desktop/sidework/flux-wall/dist/FluxWall.app
 ```
 
-## Build Signed Distribution Bundles
+## Build Signed Distribution PKG
 
-Use the root packaging script to build, sign, verify, and zip both the app and screen saver bundle with the configured Developer ID certificate:
+Use the root packaging script to build, sign, verify, and package both the app and screen saver bundle into one `pkg` with the configured Developer ID certificates:
 
 ```bash
 cd /Users/sh/Desktop/sidework/flux-wall
@@ -73,11 +73,15 @@ Generated distribution artifacts:
 ```text
 dist/FluxWall.app
 dist/FluxWallSaver.saver
-dist/FluxWall-signed.zip
-dist/FluxWallSaver-signed.zip
+dist/FluxWall.pkg
 ```
 
-This path signs with Developer ID and adds a trusted timestamp, but it does not notarize the bundles. On colleague machines, macOS may still require a first-launch manual override in Privacy & Security.
+The installer places:
+
+- `FluxWall.app` in `/Applications`
+- `FluxWallSaver.saver` in the logged-in user's `~/Library/Screen Savers`
+
+This path signs the app and saver bundles with Developer ID Application, signs the installer packages with Developer ID Installer, and adds trusted timestamps. It does not notarize the app, saver, or installer. On colleague machines, macOS may still require a first-launch manual override in Privacy & Security.
 
 ## Verification
 
@@ -86,10 +90,12 @@ swift test
 swift build -c release
 bash Tests/Scripts/package_app_tests.sh
 bash Tests/Scripts/package_saver_tests.sh
+bash Tests/Scripts/package_signed_distribution_tests.sh
 bash Tests/Scripts/saver_bundle_load_tests.sh
 bash Tests/Scripts/install_saver_tests.sh
 Scripts/package_app.sh
 Scripts/package_saver.sh
+bash package_signed_distribution.sh
 ```
 
 For a short resource sample:

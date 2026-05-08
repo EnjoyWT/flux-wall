@@ -1798,11 +1798,11 @@ private struct WallpaperDetailView: View {
 
     @State private var isLoading = false
     @State private var isLocalPreviewReady = false
-    @State private var showLoadingIndicator = false
+    @State private var isApplyHovered = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // 底色保护，防止透明度切换时露底
+            // 底色保护
             Color(white: 0.12).ignoresSafeArea()
             
             PreviewOrPosterView(
@@ -1812,15 +1812,15 @@ private struct WallpaperDetailView: View {
                 shouldUsePreview: isLocalPreviewReady,
                 isPlaying: true
             ) {
+                // 只有视频真正准备好播放了，才关闭加载状态
                 withAnimation(.easeOut(duration: 0.4)) {
                     isLoading = false
-                    showLoadingIndicator = false
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
             .overlay {
-                if showLoadingIndicator {
+                if isLoading {
                     VStack(spacing: 14) {
                         ProgressView()
                             .controlSize(.small)
@@ -1840,7 +1840,7 @@ private struct WallpaperDetailView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, 96)
-                    .transition(.opacity.animation(.easeIn(duration: 0.2)))
+                    .transition(.opacity)
                 }
             }
 
@@ -1878,23 +1878,19 @@ private struct WallpaperDetailView: View {
             isLocalPreviewReady = ready
             isLoading = !ready
             
-            // 延迟 0.3 秒再显示 Loading 指示器，防止在快速加载或有缓存时闪现
-            if !ready {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                if isLoading {
-                    withAnimation {
-                        showLoadingIndicator = true
-                    }
-                }
-            }
-            
+            // 强制下载高清资源
             await catalogStore.prefetchDetailAssets(for: item)
+            
             let updatedReady = item.resolvedPlayablePreviewURL(preferHD: true) != nil
-            isLocalPreviewReady = updatedReady
-            if !updatedReady {
+            if updatedReady {
+                withAnimation {
+                    isLocalPreviewReady = true
+                }
+                // 注意：isLoading 会在 PreviewOrPosterView 的 onReady 回调中关闭
+            } else {
+                // 如果实在没下到（比如没 HD 资源），降级显示
                 withAnimation {
                     isLoading = false
-                    showLoadingIndicator = false
                 }
             }
         }
@@ -1985,13 +1981,10 @@ private struct WallpaperDetailView: View {
                 .buttonStyle(.plain)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(.white.opacity(0.12))
+                        .fill(item.masterURL == nil ? .white.opacity(0.3) : (isApplyHovered ? .white : .white.opacity(0.9)))
                 )
-                .overlay {
-                    Capsule(style: .continuous)
-                        .stroke(.white.opacity(0.15), lineWidth: 1)
-                }
-                .foregroundStyle(item.masterURL == nil ? .white.opacity(0.3) : .white.opacity(0.9))
+                .foregroundStyle(.black)
+                .onHover { isApplyHovered = $0 }
                 .disabled(item.masterURL == nil || catalogStore.applyingWallpaperIDs.contains(item.id))
                 .offset(y: -10)
                 .padding(.trailing, 10)
