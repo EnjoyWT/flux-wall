@@ -1827,20 +1827,9 @@ private struct WallpaperDetailView: View {
             Color(white: 0.12).ignoresSafeArea()
 
             detailBackground
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea()
-            .overlay {
-                if previewController.isLoadingOverlayVisible {
-                    WallpaperDetailLoadingOverlay()
-                } else if case .failed(let message) = previewController.state {
-                    WallpaperDetailRetryOverlay(message: message) {
-                        Task {
-                            await previewController.retry()
-                        }
-                    }
-                }
-            }
-            
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+
             VStack {
                 detailBar
                     .frame(maxWidth: .infinity)
@@ -1867,6 +1856,16 @@ private struct WallpaperDetailView: View {
                 .padding(FluxWallVisualDesign.padding)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if previewController.isLoadingOverlayVisible {
+                WallpaperDetailLoadingOverlay()
+            } else if case .failed(let message) = previewController.state {
+                WallpaperDetailRetryOverlay(message: message) {
+                    Task {
+                        await previewController.retry()
+                    }
+                }
+            }
         }
         .task(id: item.id) {
             await previewController.loadPreview()
@@ -1989,25 +1988,19 @@ private struct WallpaperDetailView: View {
 
 private struct WallpaperDetailLoadingOverlay: View {
     var body: some View {
-        VStack(spacing: 14) {
-            ProgressView()
-                .controlSize(.small)
+        ZStack {
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
 
-            Text("Preparing high-quality preview...")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.05))
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule()
-                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                )
-                .tracking(0.5)
+            VStack(spacing: 14) {
+                ProgressView()
+                    .controlSize(.small)
+
+                Text("Preparing high-quality preview...")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, 96)
         .transition(.opacity)
     }
 }
@@ -2017,30 +2010,33 @@ private struct WallpaperDetailRetryOverlay: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(message)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.82))
+        ZStack {
+            Color.black.opacity(0.5)
+                .ignoresSafeArea()
 
-            Button(action: retry) {
-                Text("Retry")
-                    .font(.system(size: 11, weight: .bold))
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
+            VStack(spacing: 12) {
+                Text(message)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+
+                Button(action: retry) {
+                    Text("Retry")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 34)
+                }
+                .buttonStyle(.plain)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(.white.opacity(0.18))
+                )
+                .overlay {
+                    Capsule(style: .continuous)
+                        .stroke(.white.opacity(0.25), lineWidth: 1)
+                }
+                .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.white.opacity(0.14))
-            )
-            .overlay {
-                Capsule(style: .continuous)
-                    .stroke(.white.opacity(0.18), lineWidth: 1)
-            }
-            .foregroundStyle(.white.opacity(0.92))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, 96)
     }
 }
 
