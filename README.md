@@ -90,6 +90,7 @@ swift test
 swift build -c release
 bash Tests/Scripts/package_app_tests.sh
 bash Tests/Scripts/package_saver_tests.sh
+bash Tests/Scripts/saver_selected_video_tests.sh
 bash Tests/Scripts/package_signed_distribution_tests.sh
 bash Tests/Scripts/saver_bundle_load_tests.sh
 bash Tests/Scripts/install_saver_tests.sh

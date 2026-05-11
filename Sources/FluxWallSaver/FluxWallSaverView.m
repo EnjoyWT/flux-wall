@@ -3,6 +3,9 @@
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 
+static NSString * const FluxWallAppDefaultsSuiteName = @"local.fluxwall.app";
+static NSString * const FluxWallSelectedVideoURLKey = @"local.fluxwall.selectedVideoURL";
+
 @interface FluxWallSaverView ()
 @property(nonatomic, strong) AVPlayer *player;
 @property(nonatomic, strong) AVPlayerLayer *playerLayer;
@@ -53,7 +56,7 @@
 }
 
 - (void)configurePlayer {
-    NSURL *videoURL = [self firstVideoURL];
+    NSURL *videoURL = [self preferredVideoURL];
     if (!videoURL) {
         return;
     }
@@ -72,6 +75,40 @@
     [self.player replaceCurrentItemWithPlayerItem:item];
     [self installEndObserverForItem:item];
     [self installBoundaryObserverWhenDurationLoadsForAsset:asset item:item videoURL:videoURL];
+}
+
+- (NSURL *)preferredVideoURL {
+    NSURL *selectedVideoURL = [self selectedVideoURLFromAppDefaults];
+    if ([self isPlayableVideoURL:selectedVideoURL]) {
+        return selectedVideoURL;
+    }
+
+    return [self firstVideoURL];
+}
+
+- (NSURL *)selectedVideoURLFromAppDefaults {
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:FluxWallAppDefaultsSuiteName];
+    NSString *urlString = [defaults stringForKey:FluxWallSelectedVideoURLKey];
+    if (urlString.length == 0) {
+        return nil;
+    }
+
+    return [NSURL URLWithString:urlString].standardizedURL;
+}
+
+- (BOOL)isPlayableVideoURL:(NSURL *)url {
+    if (!url.isFileURL) {
+        return NO;
+    }
+
+    NSString *extension = url.pathExtension.lowercaseString;
+    if (![extension isEqualToString:@"mp4"] && ![extension isEqualToString:@"mov"]) {
+        return NO;
+    }
+
+    NSNumber *isRegularFile = nil;
+    [url getResourceValue:&isRegularFile forKey:NSURLIsRegularFileKey error:nil];
+    return isRegularFile.boolValue;
 }
 
 - (NSURL *)firstVideoURL {
